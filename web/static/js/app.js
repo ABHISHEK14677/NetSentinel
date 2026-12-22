@@ -486,7 +486,7 @@ async function fetchSettingsStorage() {
 }
 
 async function clearHistoryAndLogs() {
-    if (!window.confirm("Clear all stored action history, inactive blocks, evidence files, and log contents? Allowlists and active configuration will be preserved.")) {
+    if (!window.confirm("Clear all stored action history, audit ledger, inactive blocks, evidence files, and log contents? Allowlists and active configuration will be preserved.")) {
         return;
     }
     try {
@@ -495,12 +495,18 @@ async function clearHistoryAndLogs() {
             headers: { "Content-Type": "application/json", ...getAuthHeaders() },
             body: JSON.stringify({ confirm: true, operator: state.currentUser || "OPERATOR" }),
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { detail: rawText }; }
         if (!res.ok) throw new Error(data.detail || "Failed to clear history");
-        showToast(`Cleared ${data.actions_deleted} action(s), ${data.evidence_files_removed} evidence file(s), ${data.log_files_cleared} log file(s).`, "success");
+        showToast(
+            "History & Logs cleared",
+            `Cleared ${data.actions_deleted} action(s), ${data.audit_entries_deleted ?? 0} audit entries, ${data.evidence_files_removed} evidence file(s), ${data.log_files_cleared} log file(s).`,
+            "success"
+        );
         await Promise.allSettled([fetchDashboardData(), fetchSettingsStorage()]);
     } catch (e) {
-        showToast(e.message || "Error clearing history and logs.", "error");
+        showToast("Clear failed", e.message || "Error clearing history and logs.", "danger");
     }
 }
 
