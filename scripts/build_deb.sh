@@ -22,10 +22,11 @@ mkdir -p \
   "${PKG_ROOT}/usr/share/icons/hicolor/256x256/apps" \
   "${PKG_ROOT}/usr/share/doc/netsentinel"
 
-# Copy application source and web assets
+# Copy application source, web assets, and core test suite for Dashboard Lab
 cp -a netsentinel "${PKG_ROOT}/opt/netsentinel/"
 cp -a cli "${PKG_ROOT}/opt/netsentinel/"
 cp -a web "${PKG_ROOT}/opt/netsentinel/"
+cp -a tests "${PKG_ROOT}/opt/netsentinel/"
 cp -a pyproject.toml requirements.txt README.md LICENSE .env.example "${PKG_ROOT}/opt/netsentinel/"
 find "${PKG_ROOT}/opt/netsentinel" -type d -name "__pycache__" -exec rm -rf {} +
 

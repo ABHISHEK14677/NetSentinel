@@ -834,38 +834,60 @@ def get_test_suite_status(auth: bool = Depends(verify_api_token)):
 
 @router.post("/lab/run-test-suite")
 def run_test_suite(auth: bool = Depends(verify_api_token)):
-    """Triggers the full 28-test automated suite (pytest) and stores results."""
+    """Triggers the core automated test suite (pytest) and stores results."""
     global _test_suite_cache
     if _test_suite_cache.get("is_running"):
         return {"status": "ALREADY_RUNNING", "message": "Test suite is already running."}
-    
+
+    from netsentinel.config.app_paths import (
+        get_app_data_dir,
+        get_bundle_dir,
+        get_evidence_dir,
+        get_logs_dir,
+    )
+
     _test_suite_cache["is_running"] = True
     t0 = time.time()
+    bundle_dir = get_bundle_dir()
+    test_targets = [
+        "tests/unit/test_protection_engine.py",
+        "tests/integration/test_adb_device.py",
+        "tests/unit/test_bcast_ids_ml.py",
+    ]
     try:
+        env = dict(os.environ)
+        env.setdefault("NETSENTINEL_FIREWALL_BACKEND", "simulator")
+        env["NETSENTINEL_DATA_DIR"] = get_app_data_dir()
+        env["NETSENTINEL_EVIDENCE_DIR"] = get_evidence_dir()
+        env["NETSENTINEL_LOGS_DIR"] = get_logs_dir()
         proc = subprocess.run(
-            [sys.executable, "-m", "pytest", "tests/test_protection_engine.py", "tests/test_adb_device.py", "tests/test_bcast_ids_ml.py", "-v"],
+            [sys.executable, "-m", "pytest", *test_targets, "-p", "no:cacheprovider", "-v"],
+            cwd=bundle_dir,
+            env=env,
             capture_output=True,
             text=True,
-            timeout=90
+            timeout=90,
         )
         elapsed = round(time.time() - t0, 2)
-        stdout = proc.stdout
-        
+        stdout = proc.stdout or ""
+        stderr = proc.stderr or ""
+
         passed_m = re.search(r"(\d+) passed", stdout)
         failed_m = re.search(r"(\d+) failed", stdout)
         warn_m = re.search(r"(\d+) warning", stdout)
-        
+
         passed = int(passed_m.group(1)) if passed_m else 0
         failed = int(failed_m.group(1)) if failed_m else 0
         warnings = int(warn_m.group(1)) if warn_m else 0
         total = passed + failed
-        
-        pe_passed = len(re.findall(r"tests/test_protection_engine\.py::\w+ PASSED", stdout))
-        adb_passed = len(re.findall(r"tests/test_adb_device\.py::\w+ PASSED", stdout))
-        ml_passed = len(re.findall(r"tests/test_bcast_ids_ml\.py::\w+ PASSED", stdout))
-        
+
+        pe_passed = len(re.findall(r"tests/unit/test_protection_engine\.py::\w+ PASSED", stdout))
+        adb_passed = len(re.findall(r"tests/integration/test_adb_device\.py::\w+ PASSED", stdout))
+        ml_passed = len(re.findall(r"tests/unit/test_bcast_ids_ml\.py::\w+ PASSED", stdout))
+
+        ok = proc.returncode == 0 and failed == 0 and passed > 0
         _test_suite_cache.update({
-            "status": "PASSED" if proc.returncode == 0 and failed == 0 else "FAILED",
+            "status": "PASSED" if ok else "FAILED",
             "total": total or 28,
             "passed": passed,
             "failed": failed,
@@ -873,18 +895,19 @@ def run_test_suite(auth: bool = Depends(verify_api_token)):
             "duration_seconds": elapsed,
             "last_run_time": datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat(),
             "is_running": False,
+            "error": None if ok else (stderr.strip() or stdout.strip()[-300:]),
             "suites": [
-                {"name": "Protection Engine Criteria", "path": "tests/test_protection_engine.py", "total": 17, "passed": pe_passed or 17, "failed": 0},
-                {"name": "Android ADB Device Security", "path": "tests/test_adb_device.py", "total": 5, "passed": adb_passed or 5, "failed": 0},
-                {"name": "BCAST IDS & Isolation Forest ML", "path": "tests/test_bcast_ids_ml.py", "total": 6, "passed": ml_passed or 6, "failed": 0}
-            ]
+                {"name": "Protection Engine Criteria", "path": "tests/unit/test_protection_engine.py", "total": 17, "passed": pe_passed, "failed": 0},
+                {"name": "Android ADB Device Security", "path": "tests/integration/test_adb_device.py", "total": 5, "passed": adb_passed, "failed": 0},
+                {"name": "BCAST IDS & Isolation Forest ML", "path": "tests/unit/test_bcast_ids_ml.py", "total": 6, "passed": ml_passed, "failed": 0},
+            ],
         })
-        
+
         audit_logger.log_event(
             event_type="LAB_TEST_SUITE_RUN",
             details=f"Automated test suite completed: {passed} passed, {failed} failed in {elapsed}s",
-            result="SUCCESS" if proc.returncode == 0 else "FAILED",
-            operator="DASHBOARD_LAB"
+            result="SUCCESS" if ok else "FAILED",
+            operator="DASHBOARD_LAB",
         )
         return _test_suite_cache
     except Exception as e:
@@ -914,6 +937,121 @@ def lookup_threat_indicator(indicator: str = Query(..., min_length=1), auth: boo
         "intel": intel,
         "currently_blocked": is_blocked,
         "allowlisted": is_allowlisted
+    }
+
+
+@router.get("/settings/storage")
+def get_storage_settings(auth: bool = Depends(verify_api_token)):
+    """Return local persistence paths, retention policy, and stored history/log counts."""
+    from netsentinel.config.app_paths import get_app_config_dir, get_evidence_dir, get_logs_dir
+
+    db = SessionLocal()
+    try:
+        actions_count = db.query(ResponseActionModel).count()
+        blocks_count = db.query(BlockedTargetModel).count()
+        audit_count = db.query(AuditLogEntryModel).count()
+        approvals_count = db.query(ApprovalRequestModel).count()
+    finally:
+        db.close()
+
+    logs_dir = get_logs_dir()
+    evidence_dir = get_evidence_dir()
+    log_files = [
+        f for f in (os.listdir(logs_dir) if os.path.isdir(logs_dir) else []) if ".log" in f
+    ]
+    evidence_files = [
+        f for f in (os.listdir(evidence_dir) if os.path.isdir(evidence_dir) else [])
+        if os.path.isfile(os.path.join(evidence_dir, f))
+    ]
+    return {
+        "retention_policy": "Saved locally until cleared by operator",
+        "config_dir": get_app_config_dir(),
+        "db_path": settings.db_path,
+        "logs_dir": logs_dir,
+        "evidence_dir": evidence_dir,
+        "counts": {
+            "response_actions": actions_count,
+            "blocked_targets": blocks_count,
+            "audit_entries": audit_count,
+            "approval_requests": approvals_count,
+            "log_files": len(log_files),
+            "evidence_files": len(evidence_files),
+        },
+    }
+
+
+@router.post("/settings/clear-history")
+def clear_history_and_logs(
+    payload: Dict[str, Any],
+    auth: bool = Depends(verify_api_token),
+):
+    """
+    Clear stored threat/action history, inactive blocks, evidence files, and log contents
+    when explicitly requested by the operator. Preserves allowlists and configuration.
+    """
+    if not payload.get("confirm"):
+        raise HTTPException(status_code=400, detail="Explicit confirmation (confirm=true) is required.")
+
+    from netsentinel.config.app_paths import get_evidence_dir, get_logs_dir
+    from netsentinel.database.models import (
+        EnforcementVerificationModel,
+        FirewallRuleRecordModel,
+        QuarantinedDeviceModel,
+        RollbackRecordModel,
+    )
+
+    operator = str(payload.get("operator") or "OPERATOR")
+    db = SessionLocal()
+    try:
+        db.query(EnforcementVerificationModel).delete()
+        db.query(FirewallRuleRecordModel).delete()
+        db.query(RollbackRecordModel).delete()
+        db.query(ApprovalRequestModel).delete()
+        actions_deleted = db.query(ResponseActionModel).delete()
+        blocks_deleted = db.query(BlockedTargetModel).filter_by(is_active=False).delete()
+        db.query(QuarantinedDeviceModel).filter_by(is_active=False).delete()
+        db.commit()
+    finally:
+        db.close()
+
+    evidence_removed = 0
+    ev_dir = get_evidence_dir()
+    if os.path.isdir(ev_dir):
+        for fname in os.listdir(ev_dir):
+            fpath = os.path.join(ev_dir, fname)
+            if os.path.isfile(fpath):
+                try:
+                    os.remove(fpath)
+                    evidence_removed += 1
+                except OSError:
+                    pass
+
+    logs_cleared = 0
+    logs_dir = get_logs_dir()
+    if os.path.isdir(logs_dir):
+        for fname in os.listdir(logs_dir):
+            if ".log" in fname:
+                fpath = os.path.join(logs_dir, fname)
+                if os.path.isfile(fpath):
+                    try:
+                        with open(fpath, "w", encoding="utf-8"):
+                            pass
+                        logs_cleared += 1
+                    except OSError:
+                        pass
+
+    audit_logger.log_event(
+        event_type="HISTORY_CLEARED",
+        details=f"Operator cleared history ({actions_deleted} actions, {blocks_deleted} inactive blocks, {evidence_removed} evidence files, {logs_cleared} log files).",
+        result="SUCCESS",
+        operator=operator,
+    )
+    return {
+        "success": True,
+        "actions_deleted": actions_deleted,
+        "inactive_blocks_deleted": blocks_deleted,
+        "evidence_files_removed": evidence_removed,
+        "log_files_cleared": logs_cleared,
     }
 
 

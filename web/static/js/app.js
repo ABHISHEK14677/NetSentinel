@@ -11,6 +11,7 @@ const VIEW_META = {
     lab:       { title: "Lab & Tests" },
     allowlist: { title: "Allowlist" },
     system:    { title: "System Health" },
+    settings:  { title: "Settings" },
     esp32:     { title: "ESP32 Auxiliary" }
 };
 
@@ -349,6 +350,7 @@ function navigateTo(view, updateHash = true) {
     if (updateHash && window.location.hash !== `#${view}`) history.pushState(null, "", `#${view}`);
     if (view === "system") { fetchSystemHealth(); fetchEvidenceVault(); }
     else if (view === "intel") { fetchThreatIntelFeed(); }
+    else if (view === "settings") { fetchSettingsStorage(); }
 }
 
 function bindUIEvents() {
@@ -357,6 +359,7 @@ function bindUIEvents() {
         if (navEl) { e.preventDefault(); navigateTo(navEl.dataset.nav); return; }
         if (e.target.closest(".btn-run-all-scenarios")) { runAllLabScenarios(); return; }
         if (e.target.closest(".btn-run-tests")) { runFullTestSuite(); return; }
+        if (e.target.closest("#btnClearHistoryLogs")) { clearHistoryAndLogs(); return; }
     });
     window.addEventListener("hashchange", () => { const h = window.location.hash.replace("#", ""); if (VIEW_META[h]) navigateTo(h, false); });
     const mobileBtn = document.getElementById("btnMobileMenu"), backdrop = document.getElementById("sidebarBackdrop");
@@ -463,6 +466,41 @@ async function fetchDashboardData() {
     await Promise.allSettled([fetchBlockedTargets(), fetchApprovals(), fetchQuarantined(), fetchDevices(), fetchRecentActions(), fetchAllowlist(), fetchAuditEntries()]);
     if (state.activeView === "system") { fetchSystemHealth(); fetchEvidenceVault(); }
     else if (state.activeView === "intel") { fetchThreatIntelFeed(); }
+    else if (state.activeView === "settings") { fetchSettingsStorage(); }
+}
+
+async function fetchSettingsStorage() {
+    try {
+        const res = await fetch("/api/settings/storage", { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById("settingsRetentionPolicy").textContent = data.retention_policy || "Saved locally until cleared by operator";
+        document.getElementById("settingsDbPath").textContent = data.db_path || "—";
+        document.getElementById("settingsLogsDir").textContent = data.logs_dir || "—";
+        document.getElementById("settingsEvidenceDir").textContent = data.evidence_dir || "—";
+        const c = data.counts || {};
+        document.getElementById("settingsActionsCount").textContent = `${c.response_actions ?? 0} actions (${c.audit_entries ?? 0} audit entries)`;
+        document.getElementById("settingsFilesCount").textContent = `${c.log_files ?? 0} log file(s) / ${c.evidence_files ?? 0} evidence file(s)`;
+    } catch (e) { console.error("fetchSettingsStorage error:", e); }
+}
+
+async function clearHistoryAndLogs() {
+    if (!window.confirm("Clear all stored action history, inactive blocks, evidence files, and log contents? Allowlists and active configuration will be preserved.")) {
+        return;
+    }
+    try {
+        const res = await fetch("/api/settings/clear-history", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+            body: JSON.stringify({ confirm: true, operator: state.currentUser || "OPERATOR" }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to clear history");
+        showToast(`Cleared ${data.actions_deleted} action(s), ${data.evidence_files_removed} evidence file(s), ${data.log_files_cleared} log file(s).`, "success");
+        await Promise.allSettled([fetchDashboardData(), fetchSettingsStorage()]);
+    } catch (e) {
+        showToast(e.message || "Error clearing history and logs.", "error");
+    }
 }
 
 function setNavBadge(id, count) {

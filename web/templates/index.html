@@ -94,6 +94,10 @@
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                         <span>System Health</span>
                     </button>
+                    <button type="button" class="nav-item" data-nav="settings">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span>Settings</span>
+                    </button>
                 </div>
             </nav>
 
@@ -361,10 +365,9 @@
                     </div>
                 </section>
 
-                <!-- ═══ VIEW 2: FIREWALL BLOCKS & THREAT SIMULATOR ═══ -->
+                <!-- ═══ VIEW 2: FIREWALL BLOCKS & RESTRICTIONS ═══ -->
                 <section id="view-blocks" class="view-pane">
-                    <div class="grid-split-form">
-                        <div class="panel">
+                    <div class="panel">
                             <div class="panel-header">
                                 <div class="panel-header-left">
                                     <h2 class="panel-title">Firewall Blocks &amp; Restrictions</h2>
@@ -398,63 +401,10 @@
                                             <th class="cell-actions">Action</th>
                                         </tr>
                                     </thead>
-                                    <tbody id="blockedTargetsTbody">
-                                        <tr><td colspan="7" class="empty-state">Loading blocked targets…</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="panel">
-                            <div class="panel-header">
-                                <div class="panel-header-left">
-                                    <h2 class="panel-title">Custom Threat Ingest</h2>
-                                </div>
-                            </div>
-                            <div class="panel-body">
-                                <form id="simulateThreatForm" class="form-grid">
-                                    <div class="field">
-                                        <label for="simCategory">Threat Category</label>
-                                        <select id="simCategory" class="select">
-                                            <option value="PORT_SCAN">Port Scan &amp; Recon</option>
-                                            <option value="BRUTE_FORCE">SSH / Auth Brute-Force</option>
-                                            <option value="DOS_RATE_ANOMALY">DoS Rate Anomaly</option>
-                                            <option value="MALWARE_C2">Malware C2 Communication</option>
-                                            <option value="ARP_SPOOFING">ARP Spoofing / MitM</option>
-                                            <option value="DNS_TUNNELING">DNS Tunneling / Covert C2</option>
-                                            <option value="RANSOMWARE_LATERAL">Ransomware Lateral SMB</option>
-                                            <option value="DATA_EXFILTRATION">Data Exfiltration Burst</option>
-                                            <option value="CRYPTOMINING">Cryptomining Stratum Pool</option>
-                                            <option value="WEB_EXPLOIT">Web / SQLi Exploit</option>
-                                            <option value="SUSPICIOUS_DNS">Suspicious DNS Query</option>
-                                            <option value="UNAUTHORIZED_DEVICE">Unauthorized Device Discovery</option>
-                                            <option value="AI_ANOMALY">AI Anomaly Indicator Only</option>
-                                        </select>
-                                    </div>
-                                    <div class="field">
-                                        <label for="simIp">Source IP / Subnet</label>
-                                        <input type="text" id="simIp" class="input mono" value="198.51.100.77" placeholder="e.g. 198.51.100.77">
-                                    </div>
-                                    <div class="field">
-                                        <label for="simDomain">Domain / IoC (optional)</label>
-                                        <input type="text" id="simDomain" class="input mono" placeholder="e.g. c2-evil-botnet.bad">
-                                    </div>
-                                    <div class="form-row-2">
-                                        <div class="field">
-                                            <label for="simSeverity">IDS Severity (0–100)</label>
-                                            <input type="number" id="simSeverity" class="input mono tabular" value="85" min="0" max="100">
-                                        </div>
-                                        <div class="field">
-                                            <label for="simAiScore">AI Anomaly (0–100)</label>
-                                            <input type="number" id="simAiScore" class="input mono tabular" value="70" min="0" max="100">
-                                        </div>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary btn-block" id="btnIngestEvent">
-                                        Ingest Event
-                                    </button>
-                                </form>
-                                <div id="lastIngestResult" class="detail-list" style="margin-top: 14px; display: none;"></div>
-                            </div>
+                                <tbody id="blockedTargetsTbody">
+                                    <tr><td colspan="7" class="empty-state">Loading blocked targets…</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </section>
@@ -722,6 +672,58 @@
                     <div class="panel">
                         <div class="panel-header">
                             <div class="panel-header-left">
+                                <h2 class="panel-title">Custom Threat Ingest</h2>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <form id="simulateThreatForm" class="form-grid">
+                                <div class="field">
+                                    <label for="simCategory">Threat Category</label>
+                                    <select id="simCategory" class="select">
+                                        <option value="PORT_SCAN">Port Scan &amp; Recon</option>
+                                        <option value="BRUTE_FORCE">SSH / Auth Brute-Force</option>
+                                        <option value="DOS_RATE_ANOMALY">DoS Rate Anomaly</option>
+                                        <option value="MALWARE_C2">Malware C2 Communication</option>
+                                        <option value="ARP_SPOOFING">ARP Spoofing / MitM</option>
+                                        <option value="DNS_TUNNELING">DNS Tunneling / Covert C2</option>
+                                        <option value="RANSOMWARE_LATERAL">Ransomware Lateral SMB</option>
+                                        <option value="DATA_EXFILTRATION">Data Exfiltration Burst</option>
+                                        <option value="CRYPTOMINING">Cryptomining Stratum Pool</option>
+                                        <option value="WEB_EXPLOIT">Web / SQLi Exploit</option>
+                                        <option value="SUSPICIOUS_DNS">Suspicious DNS Query</option>
+                                        <option value="UNAUTHORIZED_DEVICE">Unauthorized Device Discovery</option>
+                                        <option value="AI_ANOMALY">AI Anomaly Indicator Only</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="simIp">Source IP / Subnet</label>
+                                    <input type="text" id="simIp" class="input mono" value="198.51.100.77" placeholder="e.g. 198.51.100.77">
+                                </div>
+                                <div class="field">
+                                    <label for="simDomain">Domain / IoC (optional)</label>
+                                    <input type="text" id="simDomain" class="input mono" placeholder="e.g. c2-evil-botnet.bad">
+                                </div>
+                                <div class="form-row-2">
+                                    <div class="field">
+                                        <label for="simSeverity">IDS Severity (0–100)</label>
+                                        <input type="number" id="simSeverity" class="input mono tabular" value="85" min="0" max="100">
+                                    </div>
+                                    <div class="field">
+                                        <label for="simAiScore">AI Anomaly (0–100)</label>
+                                        <input type="number" id="simAiScore" class="input mono tabular" value="70" min="0" max="100">
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-block" id="btnIngestEvent">
+                                    Ingest Event
+                                </button>
+                            </form>
+                            <div id="lastIngestResult" class="detail-list" style="margin-top: 14px; display: none;"></div>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
                                 <h2 class="panel-title">Automated Verification Suite</h2>
                             </div>
                             <div class="panel-actions">
@@ -944,6 +946,50 @@
                         <div class="panel-footer">
                             <span>Hardware watchdog is polled every 3.5s</span>
                             <button type="button" class="btn btn-secondary btn-sm" data-nav="overview">Back to Overview</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 12: SETTINGS & STORAGE RETENTION ═══ -->
+                <section id="view-settings" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Settings — Local History &amp; Log Retention</h2>
+                            </div>
+                            <span class="status-badge status-success">Saved until cleared</span>
+                        </div>
+                        <div class="kv-list">
+                            <div class="kv-row">
+                                <span class="kv-key">Retention Policy</span>
+                                <span class="kv-val" id="settingsRetentionPolicy">Saved locally until cleared by operator</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Database Path</span>
+                                <span class="kv-val mono" id="settingsDbPath">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Logs Directory</span>
+                                <span class="kv-val mono" id="settingsLogsDir">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Evidence Directory</span>
+                                <span class="kv-val mono" id="settingsEvidenceDir">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Stored Action History</span>
+                                <span class="kv-val tabular" id="settingsActionsCount">0</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Log / Evidence Files</span>
+                                <span class="kv-val tabular" id="settingsFilesCount">0 logs / 0 evidence</span>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <span>Clearing removes action history, inactive blocks, evidence files, and log contents while preserving allowlists and configuration.</span>
+                            <button type="button" class="btn btn-danger btn-sm" id="btnClearHistoryLogs">
+                                Clear History &amp; Logs
+                            </button>
                         </div>
                     </div>
                 </section>

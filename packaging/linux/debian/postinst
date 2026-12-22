@@ -22,9 +22,10 @@ if [[ ! -d /opt/netsentinel/.venv ]]; then
 fi
 
 if [[ -d /opt/netsentinel/wheelhouse ]] && compgen -G "/opt/netsentinel/wheelhouse/*.whl" >/dev/null; then
-  /opt/netsentinel/.venv/bin/pip install --no-index --find-links=/opt/netsentinel/wheelhouse /opt/netsentinel
+  /opt/netsentinel/.venv/bin/pip install --no-index --find-links=/opt/netsentinel/wheelhouse --force-reinstall /opt/netsentinel
 else
-  /opt/netsentinel/.venv/bin/pip install --upgrade /opt/netsentinel
+  /opt/netsentinel/.venv/bin/pip install /opt/netsentinel pytest
+  /opt/netsentinel/.venv/bin/pip install --force-reinstall --no-deps /opt/netsentinel
 fi
 
 chown -R netsentinel:netsentinel /var/lib/netsentinel /var/log/netsentinel
