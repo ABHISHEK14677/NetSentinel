@@ -46,7 +46,15 @@ def get_bundle_dir() -> str:
     """Return the root directory containing bundled read-only application assets."""
     if is_frozen():
         return os.path.abspath(getattr(sys, "_MEIPASS"))
-    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    env_bundle = os.getenv("NETSENTINEL_BUNDLE_DIR")
+    if env_bundle and os.path.isdir(env_bundle):
+        return os.path.abspath(env_bundle)
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if os.path.isdir(os.path.join(repo_root, "web")):
+        return repo_root
+    if os.path.isdir("/opt/netsentinel/web"):
+        return "/opt/netsentinel"
+    return repo_root
 
 
 def get_resource_path(*parts: str) -> str:
@@ -61,10 +69,28 @@ def _use_windows_appdata() -> bool:
     return is_windows() and is_frozen()
 
 
+def _use_linux_system_dirs() -> bool:
+    """
+    Return True when running under a system-wide Linux (.deb/systemd) installation
+    with write access to system directories (root or `netsentinel` service user).
+    Unprivileged CLI users fall back to XDG user directories.
+    """
+    if not is_linux():
+        return False
+    if os.getenv("NETSENTINEL_SYSTEM_INSTALL", "").lower() not in ("1", "true", "yes"):
+        return False
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid is not None and geteuid() == 0:
+        return True
+    return os.path.isdir("/var/lib/netsentinel") and os.access("/var/lib/netsentinel", os.W_OK)
+
+
 def _use_xdg_dirs() -> bool:
     """Return True when user-writable data should live in Linux XDG directories."""
     if os.getenv("NETSENTINEL_USE_XDG", "").lower() in ("1", "true", "yes"):
         return True
+    if is_linux() and os.getenv("NETSENTINEL_SYSTEM_INSTALL", "").lower() in ("1", "true", "yes"):
+        return not _use_linux_system_dirs()
     return is_linux() and is_frozen()
 
 
@@ -73,15 +99,6 @@ def _use_macos_dirs() -> bool:
     if os.getenv("NETSENTINEL_USE_MACOS_DIRS", "").lower() in ("1", "true", "yes"):
         return True
     return is_macos() and is_frozen()
-
-
-def _use_linux_system_dirs() -> bool:
-    """Return True when running under a system-wide Linux (.deb/systemd) installation."""
-    if not is_linux():
-        return False
-    if os.getenv("NETSENTINEL_SYSTEM_INSTALL", "").lower() in ("1", "true", "yes"):
-        return True
-    return False
 
 
 def get_app_config_dir() -> str:

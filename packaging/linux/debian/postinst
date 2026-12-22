@@ -24,8 +24,10 @@ fi
 if [[ -d /opt/netsentinel/wheelhouse ]] && compgen -G "/opt/netsentinel/wheelhouse/*.whl" >/dev/null; then
   /opt/netsentinel/.venv/bin/pip install --no-index --find-links=/opt/netsentinel/wheelhouse /opt/netsentinel
 else
-  /opt/netsentinel/.venv/bin/pip install --no-deps -e /opt/netsentinel || true
+  /opt/netsentinel/.venv/bin/pip install --upgrade /opt/netsentinel
 fi
+
+chown -R netsentinel:netsentinel /var/lib/netsentinel /var/log/netsentinel
 
 if ! command -v nft >/dev/null 2>&1 && [[ ! -x /usr/sbin/nft ]]; then
   echo "NetSentinel notice: 'nft' (nftables) not found. Monitoring/API works; live Linux firewall blocking requires nftables." >&2

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=NetSentinel
+GenericName=Security Operations Dashboard
+Comment=Launch NetSentinel locally as a desktop application with HTML dashboard
+Exec=/usr/bin/netsentinel ui
+Icon=netsentinel
+Terminal=false
+Categories=Network;Security;System;
+Keywords=firewall;ids;security;network;dashboard;
+StartupWMClass=NetSentinel

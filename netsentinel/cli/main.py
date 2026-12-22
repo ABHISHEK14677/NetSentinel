@@ -187,6 +187,16 @@ def serve(host: str, port: int, reload: bool) -> None:
     uvicorn.run("netsentinel.main:app", **uvicorn_kwargs)
 
 
+@cli.command()
+@click.option("--port", default=8000, show_default=True, type=int, help="Preferred TCP port.")
+def ui(port: int) -> None:
+    """Launch NetSentinel as a local desktop software window with its HTML dashboard."""
+    from netsentinel.desktop.app import main as desktop_main
+
+    sys.argv = ["netsentinel-ui", "--port", str(port)]
+    desktop_main()
+
+
 # ── Mode Commands ─────────────────────────────────────────────────────────────
 
 

@@ -18,6 +18,8 @@ mkdir -p \
   "${PKG_ROOT}/usr/bin" \
   "${PKG_ROOT}/etc/netsentinel" \
   "${PKG_ROOT}/lib/systemd/system" \
+  "${PKG_ROOT}/usr/share/applications" \
+  "${PKG_ROOT}/usr/share/icons/hicolor/256x256/apps" \
   "${PKG_ROOT}/usr/share/doc/netsentinel"
 
 # Copy application source and web assets
@@ -32,6 +34,7 @@ cat > "${PKG_ROOT}/usr/bin/netsentinel" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 export NETSENTINEL_SYSTEM_INSTALL="${NETSENTINEL_SYSTEM_INSTALL:-1}"
+export NETSENTINEL_BUNDLE_DIR="${NETSENTINEL_BUNDLE_DIR:-/opt/netsentinel}"
 if [[ -x /opt/netsentinel/.venv/bin/netsentinel ]]; then
   exec /opt/netsentinel/.venv/bin/netsentinel "$@"
 fi
@@ -40,9 +43,13 @@ exec python3 -m netsentinel.cli.main "$@"
 EOF
 chmod 0755 "${PKG_ROOT}/usr/bin/netsentinel"
 
-# System configuration, systemd unit, and documentation
+# System configuration, systemd unit, desktop launcher, and documentation
 install -m 0640 packaging/linux/debian/netsentinel.env "${PKG_ROOT}/etc/netsentinel/netsentinel.env"
 install -m 0644 packaging/linux/debian/netsentinel.service "${PKG_ROOT}/lib/systemd/system/netsentinel.service"
+install -m 0644 packaging/linux/debian/netsentinel.desktop "${PKG_ROOT}/usr/share/applications/netsentinel.desktop"
+if [[ -f platforms/linux/packaging/assets/netsentinel.png ]]; then
+  install -m 0644 platforms/linux/packaging/assets/netsentinel.png "${PKG_ROOT}/usr/share/icons/hicolor/256x256/apps/netsentinel.png"
+fi
 install -m 0644 README.md "${PKG_ROOT}/usr/share/doc/netsentinel/README.md"
 install -m 0644 docs/LINUX.md "${PKG_ROOT}/usr/share/doc/netsentinel/LINUX.md"
 install -m 0644 LICENSE "${PKG_ROOT}/usr/share/doc/netsentinel/copyright"

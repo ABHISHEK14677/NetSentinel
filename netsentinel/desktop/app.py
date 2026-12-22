@@ -22,6 +22,7 @@ from typing import Optional
 
 from netsentinel.config.app_paths import (
     ensure_runtime_dirs,
+    get_app_data_dir,
     get_logs_dir,
     get_resource_path,
     is_windows,
@@ -190,16 +191,23 @@ class BackendServerManager:
 
 
 def _find_chromium_app_browser() -> Optional[str]:
-    """Locate Microsoft Edge or Google Chrome on Windows for app-mode fallback."""
-    if not is_windows():
-        return None
-    candidates = [
-        os.path.join(os.getenv("PROGRAMFILES(X86)", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
-        os.path.join(os.getenv("PROGRAMFILES", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
-        os.path.join(os.getenv("PROGRAMFILES", ""), "Google", "Chrome", "Application", "chrome.exe"),
-        shutil.which("msedge") or "",
-        shutil.which("chrome") or "",
-    ]
+    """Locate a Chromium-based browser on Windows, Linux, or macOS for app-mode window."""
+    if is_windows():
+        candidates = [
+            os.path.join(os.getenv("PROGRAMFILES(X86)", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(os.getenv("PROGRAMFILES", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
+            os.path.join(os.getenv("PROGRAMFILES", ""), "Google", "Chrome", "Application", "chrome.exe"),
+            shutil.which("msedge") or "",
+            shutil.which("chrome") or "",
+        ]
+    else:
+        candidates = [
+            shutil.which("google-chrome") or "",
+            shutil.which("chromium") or "",
+            shutil.which("chromium-browser") or "",
+            shutil.which("brave-browser") or "",
+            shutil.which("microsoft-edge") or "",
+        ]
     for path in candidates:
         if path and os.path.exists(path):
             return path
@@ -239,19 +247,29 @@ def _launch_desktop_window(url: str, logger: logging.Logger) -> None:
     browser_exe = _find_chromium_app_browser()
     if browser_exe:
         try:
+            profile_dir = os.path.join(get_app_data_dir(), "ui-profile")
+            os.makedirs(profile_dir, exist_ok=True)
+            t0 = time.time()
             proc = subprocess.Popen([
                 browser_exe,
                 f"--app={url}",
+                f"--user-data-dir={profile_dir}",
+                "--no-first-run",
+                "--no-default-browser-check",
                 "--window-size=1366,860",
                 "--new-window",
             ])
             proc.wait()
-            return
+            if proc.returncode == 0 and (time.time() - t0) >= 5.0:
+                return
+            logger.info("Browser delegated to existing session or exited early; keeping backend alive until interrupted.")
         except Exception as exc:
             logger.warning("Edge/Chrome app-mode launch failed: %s", exc)
 
-    # 3. Final fallback: Default system browser + wait for Ctrl+C
-    webbrowser.open(url)
+    # 3. Final fallback: Keep backend alive until Ctrl+C
+    if not browser_exe:
+        webbrowser.open(url)
+    print(f"NetSentinel UI running at {url} (press Ctrl+C to stop)")
     try:
         while True:
             time.sleep(1.0)
