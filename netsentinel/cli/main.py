@@ -394,6 +394,77 @@ def threats_ingest(
     )
 
 
+@threats.command("analyze-phishing")
+@click.option("--sender", default="", help="Email sender address.")
+@click.option("--reply-to", default=None, help="Reply-To address.")
+@click.option("--subject", default="", help="Email subject line.")
+@click.option("--body", default="", help="Email body text.")
+@click.option("--url", "urls", multiple=True, help="URL(s) found in the message.")
+@click.option("--source-ip", default="0.0.0.0", show_default=True, help="Originating IP if available.")
+@click.option("--spf-fail", is_flag=True, help="Mark SPF authentication as failed.")
+@click.option("--dkim-fail", is_flag=True, help="Mark DKIM verification as failed.")
+@click.option("--dmarc-fail", is_flag=True, help="Mark DMARC policy as failed.")
+@click.option("--ingest", is_flag=True, help="Also ingest non-zero risk results into the policy engine.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def threats_analyze_phishing(
+    sender: str,
+    reply_to: Optional[str],
+    subject: str,
+    body: str,
+    urls: tuple[str, ...],
+    source_ip: str,
+    spf_fail: bool,
+    dkim_fail: bool,
+    dmarc_fail: bool,
+    ingest: bool,
+    as_json: bool,
+) -> None:
+    """Analyze an email for phishing indicators (SPF/DKIM/DMARC, lures, URLs)."""
+    from netsentinel.threat_engine.phishing_analyzer import PhishingEmailRequest, phishing_analyzer
+
+    req = PhishingEmailRequest(
+        sender=sender,
+        reply_to=reply_to,
+        subject=subject,
+        body=body,
+        urls=list(urls),
+        spf_pass=False if spf_fail else None,
+        dkim_pass=False if dkim_fail else None,
+        dmarc_pass=False if dmarc_fail else None,
+        source_ip=source_ip,
+        ingest=ingest,
+    )
+    res = phishing_analyzer.analyze_email(req)
+    payload: Dict[str, Any] = {"analysis": res.model_dump()}
+
+    if ingest and res.risk_score > 0:
+        _init_runtime()
+        from netsentinel.response.response_engine import response_engine
+        from netsentinel.threat_engine.detector import threat_detector
+
+        ev = threat_detector.process_event(
+            {
+                "src_ip": source_ip,
+                "category": res.recommended_category,
+                "ids_severity": res.risk_score,
+                "confidence": res.confidence,
+                "domain": res.extracted_domains[0] if res.extracted_domains else None,
+                "description": "; ".join(res.indicators),
+            }
+        )
+        payload["threat_evaluation"] = ev
+        payload["response_result"] = response_engine.process_threat(ev)
+
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print(
+        f"Phishing Verdict: [bold]{res.verdict}[/bold] (score={res.risk_score}, confidence={res.confidence})"
+    )
+    for ind in res.indicators:
+        console.print(f"  - {ind}")
+
+
 # ── Block Commands ────────────────────────────────────────────────────────────
 
 

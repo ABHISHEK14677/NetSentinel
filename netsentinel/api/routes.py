@@ -267,6 +267,50 @@ def ingest_threat_event(event: ThreatEventRequest, auth: bool = Depends(verify_a
         "response_result": response_result
     }
 
+
+@router.post("/threats/analyze-phishing")
+def analyze_phishing_email(
+    payload: Dict[str, Any],
+    auth: bool = Depends(verify_api_token),
+):
+    """
+    Analyze an email or login event for phishing indicators and optionally
+    ingest high-risk findings into the NetSentinel detection & policy pipeline.
+    """
+    from netsentinel.threat_engine.phishing_analyzer import (
+        LoginAnomalyRequest,
+        PhishingEmailRequest,
+        phishing_analyzer,
+    )
+
+    mode = str(payload.get("type", "email")).strip().lower()
+    if mode == "login":
+        login_req = LoginAnomalyRequest(**{k: v for k, v in payload.items() if k != "type"})
+        analysis = phishing_analyzer.analyze_login(login_req)
+        source_ip = login_req.source_ip
+        ingest = login_req.ingest
+    else:
+        email_req = PhishingEmailRequest(**{k: v for k, v in payload.items() if k != "type"})
+        analysis = phishing_analyzer.analyze_email(email_req)
+        source_ip = email_req.source_ip
+        ingest = email_req.ingest
+
+    result: Dict[str, Any] = {"analysis": analysis.model_dump()}
+    if ingest and analysis.risk_score > 0:
+        threat_eval = threat_detector.process_event(
+            {
+                "src_ip": source_ip,
+                "category": analysis.recommended_category,
+                "ids_severity": analysis.risk_score,
+                "confidence": analysis.confidence,
+                "domain": analysis.extracted_domains[0] if analysis.extracted_domains else None,
+                "description": "; ".join(analysis.indicators),
+            }
+        )
+        result["threat_evaluation"] = threat_eval
+        result["response_result"] = response_engine.process_threat(threat_eval)
+    return result
+
 class BatchThreatIngestRequest(BaseModel):
     events: List[ThreatEventRequest] = Field(..., max_length=500)
     collector_id: str = "external-sensor"
