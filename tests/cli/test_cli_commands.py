@@ -61,6 +61,7 @@ def test_cli_mode_threats_blocks_approvals_audit(runner: CliRunner) -> None:
         ["blocks", "rollback", "203.0.113.45", "--yes", "--json"],
         ["approvals", "list", "--json"],
         ["audit", "verify", "--json"],
+        ["settings", "storage", "--json"],
     ):
         res = runner.invoke(cli, cmd)
         assert res.exit_code == 0, f"{cmd} failed: {res.output}"

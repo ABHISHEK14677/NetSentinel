@@ -384,6 +384,7 @@ function bindUIEvents() {
     document.getElementById("btnEmergencyStop")?.addEventListener("click", triggerEmergencyStop);
     document.getElementById("btnBannerClearStop")?.addEventListener("click", triggerEmergencyStop);
     document.getElementById("simulateThreatForm")?.addEventListener("submit", handleThreatSimulation);
+    document.getElementById("phishingLabForm")?.addEventListener("submit", handlePhishingLabTest);
     document.getElementById("filterBlocksInput")?.addEventListener("input", (e) => { state.blocksQuery = e.target.value.trim().toLowerCase(); renderBlockedTargets(); });
     document.getElementById("sortBlocksSelect")?.addEventListener("change", (e) => { state.blocksSort = e.target.value; renderBlockedTargets(); });
     document.querySelectorAll("#blocksFilterTabs .filter-tab").forEach(tab => {
@@ -814,6 +815,45 @@ async function handleThreatSimulation(e) {
         playAlertBeep(te.risk_level || getRiskLevel(te.risk_score)); fetchDashboardData();
     } catch (err) { showToast("Ingestion error", err.message, "danger"); }
     finally { btn.disabled = false; btn.textContent = "Ingest Event"; }
+}
+
+async function handlePhishingLabTest(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnAnalyzePhishing");
+    btn.disabled = true;
+    btn.textContent = "Analyzing…";
+    const spfFail = Boolean(document.getElementById("phishSpfFail")?.checked);
+    const payload = {
+        type: "email",
+        sender: document.getElementById("phishSender").value.trim(),
+        reply_to: document.getElementById("phishReplyTo").value.trim(),
+        subject: document.getElementById("phishSubject").value.trim(),
+        body: document.getElementById("phishBody").value.trim(),
+        spf_pass: spfFail ? false : true,
+        dkim_pass: spfFail ? false : true,
+        source_ip: "198.51.100.77",
+        ingest: Boolean(document.getElementById("phishIngest")?.checked),
+    };
+    try {
+        const res = await fetch("/api/threats/analyze-phishing", {
+            method: "POST",
+            headers: getAuthHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error("Phishing analysis failed");
+        const data = await res.json();
+        const a = data.analysis || {};
+        const outBox = document.getElementById("lastPhishResult");
+        outBox.style.display = "block";
+        outBox.innerHTML = `<div class="detail-row"><span>Verdict</span>${renderPill(a.verdict || "UNKNOWN")}</div><div class="detail-row"><span>Risk Score</span><code>${Number(a.risk_score || 0).toFixed(1)} (${Math.round((a.confidence || 0) * 100)}% conf)</code></div><div class="detail-row"><span>Indicators</span><code>${escapeHtml((a.indicators || []).slice(0, 3).join("; ") || "None")}</code></div>`;
+        showToast("Phishing analysis complete", `${a.verdict} (Risk ${Number(a.risk_score || 0).toFixed(1)})`, "success");
+        fetchDashboardData();
+    } catch (err) {
+        showToast("Phishing analysis error", err.message, "danger");
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Analyze Phishing";
+    }
 }
 
 async function fetchLabStatus() {

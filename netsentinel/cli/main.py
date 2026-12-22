@@ -780,5 +780,141 @@ def update_stage(manifest_url: Optional[str], as_json: bool) -> None:
         raise click.ClickException(staged.get("error", "Failed to stage update."))
 
 
+# ── Settings & Local Retention Commands ───────────────────────────────────────
+
+
+@cli.group()
+def settings_cmd() -> None:
+    """Inspect local storage retention and clear history/logs."""
+
+
+@settings_cmd.command("storage")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def settings_storage(as_json: bool) -> None:
+    """Show local database, logs, and evidence paths and stored counts."""
+    _init_runtime()
+    from netsentinel.config.app_paths import get_app_config_dir, get_evidence_dir, get_logs_dir
+
+    db = SessionLocal()
+    try:
+        counts = {
+            "response_actions": db.query(ResponseActionModel).count(),
+            "blocked_targets": db.query(BlockedTargetModel).count(),
+            "audit_entries": db.query(AuditLogEntryModel).count(),
+            "approval_requests": db.query(ApprovalRequestModel).count(),
+        }
+    finally:
+        db.close()
+
+    payload = {
+        "retention_policy": "Saved locally until cleared by operator",
+        "config_dir": get_app_config_dir(),
+        "db_path": settings.db_path,
+        "logs_dir": get_logs_dir(),
+        "evidence_dir": get_evidence_dir(),
+        "counts": counts,
+    }
+    if as_json:
+        _emit_json(payload)
+        return
+    table = Table(title="NetSentinel Local Storage & Retention", show_header=False)
+    table.add_column("Field", style="bold cyan")
+    table.add_column("Value")
+    table.add_row("Retention", payload["retention_policy"])
+    table.add_row("Config Dir", payload["config_dir"])
+    table.add_row("Database", payload["db_path"])
+    table.add_row("Logs Dir", payload["logs_dir"])
+    table.add_row("Evidence Dir", payload["evidence_dir"])
+    for k, v in counts.items():
+        table.add_row(k, str(v))
+    console.print(table)
+
+
+@settings_cmd.command("clear-history")
+@click.option("--operator", default="CLI_OPERATOR", show_default=True)
+@click.option("--yes", is_flag=True, help="Confirm clearing history and logs without prompt.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def settings_clear_history(operator: str, yes: bool, as_json: bool) -> None:
+    """Clear stored action history, inactive blocks, evidence files, and log contents."""
+    _init_runtime()
+    if not yes:
+        if not click.confirm(
+            "Clear stored action history, inactive blocks, evidence files, and log contents?",
+            default=False,
+        ):
+            raise click.Abort()
+
+    from netsentinel.config.app_paths import get_evidence_dir, get_logs_dir
+    from netsentinel.database.models import (
+        EnforcementVerificationModel,
+        FirewallRuleRecordModel,
+        QuarantinedDeviceModel,
+        RollbackRecordModel,
+    )
+
+    db = SessionLocal()
+    try:
+        db.query(EnforcementVerificationModel).delete()
+        db.query(FirewallRuleRecordModel).delete()
+        db.query(RollbackRecordModel).delete()
+        db.query(ApprovalRequestModel).delete()
+        actions_deleted = db.query(ResponseActionModel).delete()
+        blocks_deleted = db.query(BlockedTargetModel).filter_by(is_active=False).delete()
+        db.query(QuarantinedDeviceModel).filter_by(is_active=False).delete()
+        db.commit()
+    finally:
+        db.close()
+
+    evidence_removed = 0
+    ev_dir = get_evidence_dir()
+    if os.path.isdir(ev_dir):
+        for fname in os.listdir(ev_dir):
+            fpath = os.path.join(ev_dir, fname)
+            if os.path.isfile(fpath):
+                try:
+                    os.remove(fpath)
+                    evidence_removed += 1
+                except OSError:
+                    pass
+
+    logs_cleared = 0
+    logs_dir = get_logs_dir()
+    if os.path.isdir(logs_dir):
+        for fname in os.listdir(logs_dir):
+            if ".log" in fname:
+                fpath = os.path.join(logs_dir, fname)
+                if os.path.isfile(fpath):
+                    try:
+                        with open(fpath, "w", encoding="utf-8"):
+                            pass
+                        logs_cleared += 1
+                    except OSError:
+                        pass
+
+    audit_logger.log_event(
+        event_type="HISTORY_CLEARED",
+        details=f"CLI cleared history ({actions_deleted} actions, {blocks_deleted} inactive blocks).",
+        result="SUCCESS",
+        operator=operator,
+    )
+    payload = {
+        "success": True,
+        "actions_deleted": actions_deleted,
+        "inactive_blocks_deleted": blocks_deleted,
+        "evidence_files_removed": evidence_removed,
+        "log_files_cleared": logs_cleared,
+    }
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print(
+        f"[green]Cleared[/green] {actions_deleted} action(s), {blocks_deleted} inactive block(s), "
+        f"{evidence_removed} evidence file(s), {logs_cleared} log file(s)."
+    )
+
+
+cli.add_command(settings_cmd, name="settings")
+
+
 if __name__ == "__main__":
     cli()

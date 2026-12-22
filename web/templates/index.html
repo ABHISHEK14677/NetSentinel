@@ -669,55 +669,98 @@
                         </div>
                     </div>
 
-                    <div class="panel">
-                        <div class="panel-header">
-                            <div class="panel-header-left">
-                                <h2 class="panel-title">Custom Threat Ingest</h2>
+                    <div class="grid-split-form">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Custom Threat Ingest</h2>
+                                </div>
+                            </div>
+                            <div class="panel-body">
+                                <form id="simulateThreatForm" class="form-grid">
+                                    <div class="field">
+                                        <label for="simCategory">Threat Category</label>
+                                        <select id="simCategory" class="select">
+                                            <option value="PORT_SCAN">Port Scan &amp; Recon</option>
+                                            <option value="BRUTE_FORCE">SSH / Auth Brute-Force</option>
+                                            <option value="DOS_RATE_ANOMALY">DoS Rate Anomaly</option>
+                                            <option value="MALWARE_C2">Malware C2 Communication</option>
+                                            <option value="PHISHING_EMAIL">Phishing Email</option>
+                                            <option value="SUSPICIOUS_LOGIN">Suspicious Login / Impossible Travel</option>
+                                            <option value="ARP_SPOOFING">ARP Spoofing / MitM</option>
+                                            <option value="DNS_TUNNELING">DNS Tunneling / Covert C2</option>
+                                            <option value="RANSOMWARE_LATERAL">Ransomware Lateral SMB</option>
+                                            <option value="DATA_EXFILTRATION">Data Exfiltration Burst</option>
+                                            <option value="CRYPTOMINING">Cryptomining Stratum Pool</option>
+                                            <option value="WEB_EXPLOIT">Web / SQLi Exploit</option>
+                                            <option value="SUSPICIOUS_DNS">Suspicious DNS Query</option>
+                                            <option value="UNAUTHORIZED_DEVICE">Unauthorized Device Discovery</option>
+                                            <option value="AI_ANOMALY">AI Anomaly Indicator Only</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="simIp">Source IP / Subnet</label>
+                                        <input type="text" id="simIp" class="input mono" value="198.51.100.77" placeholder="e.g. 198.51.100.77">
+                                    </div>
+                                    <div class="field">
+                                        <label for="simDomain">Domain / IoC (optional)</label>
+                                        <input type="text" id="simDomain" class="input mono" placeholder="e.g. c2-evil-botnet.bad">
+                                    </div>
+                                    <div class="form-row-2">
+                                        <div class="field">
+                                            <label for="simSeverity">IDS Severity (0–100)</label>
+                                            <input type="number" id="simSeverity" class="input mono tabular" value="85" min="0" max="100">
+                                        </div>
+                                        <div class="field">
+                                            <label for="simAiScore">AI Anomaly (0–100)</label>
+                                            <input type="number" id="simAiScore" class="input mono tabular" value="70" min="0" max="100">
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-block" id="btnIngestEvent">
+                                        Ingest Event
+                                    </button>
+                                </form>
+                                <div id="lastIngestResult" class="detail-list" style="margin-top: 14px; display: none;"></div>
                             </div>
                         </div>
-                        <div class="panel-body">
-                            <form id="simulateThreatForm" class="form-grid">
-                                <div class="field">
-                                    <label for="simCategory">Threat Category</label>
-                                    <select id="simCategory" class="select">
-                                        <option value="PORT_SCAN">Port Scan &amp; Recon</option>
-                                        <option value="BRUTE_FORCE">SSH / Auth Brute-Force</option>
-                                        <option value="DOS_RATE_ANOMALY">DoS Rate Anomaly</option>
-                                        <option value="MALWARE_C2">Malware C2 Communication</option>
-                                        <option value="ARP_SPOOFING">ARP Spoofing / MitM</option>
-                                        <option value="DNS_TUNNELING">DNS Tunneling / Covert C2</option>
-                                        <option value="RANSOMWARE_LATERAL">Ransomware Lateral SMB</option>
-                                        <option value="DATA_EXFILTRATION">Data Exfiltration Burst</option>
-                                        <option value="CRYPTOMINING">Cryptomining Stratum Pool</option>
-                                        <option value="WEB_EXPLOIT">Web / SQLi Exploit</option>
-                                        <option value="SUSPICIOUS_DNS">Suspicious DNS Query</option>
-                                        <option value="UNAUTHORIZED_DEVICE">Unauthorized Device Discovery</option>
-                                        <option value="AI_ANOMALY">AI Anomaly Indicator Only</option>
-                                    </select>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Email Phishing Analyzer</h2>
                                 </div>
-                                <div class="field">
-                                    <label for="simIp">Source IP / Subnet</label>
-                                    <input type="text" id="simIp" class="input mono" value="198.51.100.77" placeholder="e.g. 198.51.100.77">
-                                </div>
-                                <div class="field">
-                                    <label for="simDomain">Domain / IoC (optional)</label>
-                                    <input type="text" id="simDomain" class="input mono" placeholder="e.g. c2-evil-botnet.bad">
-                                </div>
-                                <div class="form-row-2">
+                            </div>
+                            <div class="panel-body">
+                                <form id="phishingLabForm" class="form-grid">
                                     <div class="field">
-                                        <label for="simSeverity">IDS Severity (0–100)</label>
-                                        <input type="number" id="simSeverity" class="input mono tabular" value="85" min="0" max="100">
+                                        <label for="phishSender">Sender &amp; Reply-To</label>
+                                        <div class="form-row-2">
+                                            <input type="text" id="phishSender" class="input mono" value="security@corp-bank.com" placeholder="Sender">
+                                            <input type="text" id="phishReplyTo" class="input mono" value="attacker@evil-site.xyz" placeholder="Reply-To">
+                                        </div>
                                     </div>
                                     <div class="field">
-                                        <label for="simAiScore">AI Anomaly (0–100)</label>
-                                        <input type="number" id="simAiScore" class="input mono tabular" value="70" min="0" max="100">
+                                        <label for="phishSubject">Subject</label>
+                                        <input type="text" id="phishSubject" class="input" value="Urgent action required: verify your account">
                                     </div>
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-block" id="btnIngestEvent">
-                                    Ingest Event
-                                </button>
-                            </form>
-                            <div id="lastIngestResult" class="detail-list" style="margin-top: 14px; display: none;"></div>
+                                    <div class="field">
+                                        <label for="phishBody">Message / URL</label>
+                                        <input type="text" id="phishBody" class="input" value="Your account is suspended. Click http://198.51.100.77/login">
+                                    </div>
+                                    <div class="form-row-2">
+                                        <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
+                                            <input type="checkbox" id="phishSpfFail" checked> SPF / DKIM Failed
+                                        </label>
+                                        <label style="display:flex;align-items:center;gap:6px;font-size:12px;">
+                                            <input type="checkbox" id="phishIngest" checked> Ingest into Policy Engine
+                                        </label>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-block" id="btnAnalyzePhishing">
+                                        Analyze Phishing
+                                    </button>
+                                </form>
+                                <div id="lastPhishResult" class="detail-list" style="margin-top: 14px; display: none;"></div>
+                            </div>
                         </div>
                     </div>
 
@@ -739,7 +782,7 @@
                                         <span class="suite-count" id="suitePeCount">—</span>
                                     </div>
                                     <div class="meter-track"><div class="meter-fill" id="suitePeBar" style="width: 0%"></div></div>
-                                    <span class="suite-path">tests/test_protection_engine.py</span>
+                                    <span class="suite-path">tests/unit/test_protection_engine.py</span>
                                 </div>
                                 <div class="suite-box">
                                     <div class="suite-box-head">
@@ -747,7 +790,7 @@
                                         <span class="suite-count" id="suiteAdbCount">—</span>
                                     </div>
                                     <div class="meter-track"><div class="meter-fill" id="suiteAdbBar" style="width: 0%"></div></div>
-                                    <span class="suite-path">tests/test_adb_device.py</span>
+                                    <span class="suite-path">tests/integration/test_adb_device.py</span>
                                 </div>
                                 <div class="suite-box">
                                     <div class="suite-box-head">
@@ -755,7 +798,7 @@
                                         <span class="suite-count" id="suiteMlCount">—</span>
                                     </div>
                                     <div class="meter-track"><div class="meter-fill" id="suiteMlBar" style="width: 0%"></div></div>
-                                    <span class="suite-path">tests/test_bcast_ids_ml.py</span>
+                                    <span class="suite-path">tests/unit/test_bcast_ids_ml.py</span>
                                 </div>
                             </div>
                         </div>
@@ -955,7 +998,7 @@
                     <div class="panel">
                         <div class="panel-header">
                             <div class="panel-header-left">
-                                <h2 class="panel-title">Settings — Local History &amp; Log Retention</h2>
+                                <h2 class="panel-title">Local History &amp; Log Retention</h2>
                             </div>
                             <span class="status-badge status-success">Saved until cleared</span>
                         </div>
@@ -1089,6 +1132,6 @@
     </div>
 
     <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
-    <script src="/static/js/app.js"></script>
+    <script src="/static/js/app.js?v=14.0.0-lab"></script>
 </body>
 </html>
