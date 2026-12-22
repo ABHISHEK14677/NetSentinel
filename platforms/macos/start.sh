@@ -18,7 +18,7 @@ if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   exit 0
 fi
 
-HOST="${NETSENTINEL_HOST:-127.0.0.1}"
+HOST="${NETSENTINEL_HOST:-0.0.0.0}"
 PORT="${NETSENTINEL_PORT:-8000}"
 
 nohup netsentinel serve --host "$HOST" --port "$PORT" >"${LOG_DIR}/server.log" 2>&1 &

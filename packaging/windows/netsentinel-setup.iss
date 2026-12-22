@@ -49,11 +49,12 @@ Source: "..\..\.env.example"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\docs\WINDOWS.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [Icons]
+Name: "{group}\NetSentinel UI"; Filename: "{app}\{#AppExeName}"; Parameters: "ui"; WorkingDir: "{app}"
 Name: "{group}\NetSentinel CLI (PowerShell)"; Filename: "powershell.exe"; Parameters: "-NoExit -Command ""& '{app}\{#AppExeName}' --help"""; WorkingDir: "{app}"
-Name: "{group}\NetSentinel Server (127.0.0.1:8000)"; Filename: "{app}\{#AppExeName}"; Parameters: "serve --host 127.0.0.1 --port 8000"; WorkingDir: "{app}"
+Name: "{group}\NetSentinel Server (0.0.0.0:8000)"; Filename: "{app}\{#AppExeName}"; Parameters: "serve --host 0.0.0.0 --port 8000"; WorkingDir: "{app}"
 Name: "{group}\NetSentinel Doctor Diagnostics"; Filename: "powershell.exe"; Parameters: "-NoExit -Command ""& '{app}\{#AppExeName}' doctor"""; WorkingDir: "{app}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\NetSentinel Server"; Filename: "{app}\{#AppExeName}"; Parameters: "serve --host 127.0.0.1 --port 8000"; Tasks: desktopicon
+Name: "{autodesktop}\NetSentinel UI"; Filename: "{app}\{#AppExeName}"; Parameters: "ui"; Tasks: desktopicon
 
 [Registry]
 ; Add {app} to user PATH when selected; user data (%APPDATA%\NetSentinel and %LOCALAPPDATA%\NetSentinel) is preserved across upgrades/uninstalls

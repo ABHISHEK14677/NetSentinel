@@ -179,6 +179,11 @@ def status(ctx: click.Context, as_json: bool) -> None:
 def serve(host: str, port: int, reload: bool) -> None:
     """Start the NetSentinel FastAPI server and web dashboard."""
     import uvicorn
+    from netsentinel.desktop.app import detect_lan_ip
+
+    lan_ip = detect_lan_ip()
+    if host in ("0.0.0.0", "::") and lan_ip:
+        console.print(f"[cyan]NetSentinel LAN URL:[/cyan] http://{lan_ip}:{port}")
 
     uvicorn_kwargs: Dict[str, Any] = {"host": host, "port": port, "reload": reload}
     if settings.ssl_certfile and settings.ssl_keyfile:
@@ -188,12 +193,13 @@ def serve(host: str, port: int, reload: bool) -> None:
 
 
 @cli.command()
+@click.option("--host", default="0.0.0.0", show_default=True, help="Bind host address (0.0.0.0 for LAN access).")
 @click.option("--port", default=8000, show_default=True, type=int, help="Preferred TCP port.")
-def ui(port: int) -> None:
+def ui(host: str, port: int) -> None:
     """Launch NetSentinel as a local desktop software window with its HTML dashboard."""
     from netsentinel.desktop.app import main as desktop_main
 
-    sys.argv = ["netsentinel-ui", "--port", str(port)]
+    sys.argv = ["netsentinel-ui", "--host", host, "--port", str(port)]
     desktop_main()
 
 

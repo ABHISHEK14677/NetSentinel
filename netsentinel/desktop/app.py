@@ -49,7 +49,29 @@ def configure_desktop_logging() -> logging.Logger:
     return logging.getLogger("netsentinel.desktop")
 
 
-def find_available_port(preferred_port: int = 8000, host: str = "127.0.0.1") -> int:
+def detect_lan_ip() -> Optional[str]:
+    """Detect the primary active LAN IPv4 address for the current network."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("8.8.8.8", 80))
+            ip = sock.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    try:
+        import psutil
+        for addrs in psutil.net_if_addrs().values():
+            for addr in addrs:
+                ip = getattr(addr, "address", "")
+                if "." in ip and not ip.startswith(("127.", "169.254.")):
+                    return ip
+    except Exception:
+        pass
+    return None
+
+
+def find_available_port(preferred_port: int = 8000, host: str = "0.0.0.0") -> int:
     """Return `preferred_port` if free, else scan nearby ports or pick an OS-assigned port."""
     candidates = [preferred_port] + list(range(preferred_port + 1, preferred_port + 21)) + [0]
     for port in candidates:
@@ -140,6 +162,8 @@ class BackendServerManager:
 
     @property
     def base_url(self) -> str:
+        if self.host in ("0.0.0.0", "::"):
+            return f"http://127.0.0.1:{self.port}"
         return f"http://{self.host}:{self.port}"
 
     def start(self, timeout_seconds: float = 20.0) -> bool:
@@ -279,6 +303,7 @@ def _launch_desktop_window(url: str, logger: logging.Logger) -> None:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="NetSentinel Desktop Application")
+    parser.add_argument("--host", default=os.getenv("NETSENTINEL_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.getenv("NETSENTINEL_PORT", "8000")))
     parser.add_argument("--portable", action="store_true", help="Store data beside executable")
     parser.add_argument("--headless", action="store_true", help="Run backend only without GUI window")
@@ -303,16 +328,21 @@ def main(argv: Optional[list[str]] = None) -> int:
         webbrowser.open(f"http://127.0.0.1:{args.port}")
         return 0
 
-    port = find_available_port(preferred_port=args.port, host="127.0.0.1")
-    backend = BackendServerManager(host="127.0.0.1", port=port)
+    port = find_available_port(preferred_port=args.port, host=args.host)
+    backend = BackendServerManager(host=args.host, port=port)
 
     try:
-        logger.info("Starting NetSentinel backend on %s...", backend.base_url)
+        logger.info("Starting NetSentinel backend on %s:%s...", args.host, port)
         if not backend.start(timeout_seconds=20.0):
             logger.error("NetSentinel backend failed to start within timeout.")
             return 1
 
+        lan_ip = detect_lan_ip()
         logger.info("NetSentinel backend ready at %s", backend.base_url)
+        if args.host in ("0.0.0.0", "::") and lan_ip:
+            lan_url = f"http://{lan_ip}:{port}"
+            logger.info("NetSentinel LAN URL: %s", lan_url)
+            print(f"NetSentinel LAN URL: {lan_url}")
         if args.headless:
             try:
                 while True:
