@@ -45,10 +45,10 @@ Detailed platform guides: [docs/WINDOWS.md](docs/WINDOWS.md) | [docs/LINUX.md](d
 
 ## 4. Windows `.exe` Installation
 
-Build on a Windows runner with PyInstaller and Inno Setup:
+**One-command build & run (Windows PowerShell):**
 
 ```powershell
-.\scripts\build_windows.ps1
+git clone https://github.com/ABHISHEK14677/NetSentinel.git; cd NetSentinel; .\scripts\build_windows.ps1; .\dist\NetSentinel.exe ui
 ```
 
 - **Installer:** Run `NetSentinel-Setup.exe` (installs `NetSentinel.exe` into `%LOCALAPPDATA%\Programs\NetSentinel`, adds Start Menu shortcuts, optionally adds to user `PATH`, and preserves `%APPDATA%\NetSentinel` / `%LOCALAPPDATA%\NetSentinel` across upgrades and uninstalls).
@@ -57,46 +57,36 @@ Build on a Windows runner with PyInstaller and Inno Setup:
 
 ## 5. Linux `.deb` Installation
 
-Build on Debian/Ubuntu/Kali:
+**One-command clone, build, install & launch (Debian / Ubuntu / Kali Linux):**
 
 ```bash
-bash scripts/build_deb.sh
-```
-
-Install the generated package (`dist/netsentinel_14.0.0_amd64.deb`):
-
-```bash
-sudo apt install ./dist/netsentinel_14.0.0_amd64.deb
+git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && bash scripts/build_deb.sh && sudo apt update && sudo apt install -y ./dist/netsentinel_14.0.0_amd64.deb && netsentinel doctor && netsentinel ui
 ```
 
 Package layout:
-- CLI entry point: `/usr/bin/netsentinel`
+- CLI & Desktop UI entry point: `/usr/bin/netsentinel` (`netsentinel ui`, `netsentinel serve`)
+- Desktop launcher: `/usr/share/applications/netsentinel.desktop`
 - Configuration (preserved on upgrade/remove): `/etc/netsentinel/netsentinel.env`
-- Persistent data: `/var/lib/netsentinel/`
-- Logs: `/var/log/netsentinel/`
+- Persistent data & logs: `/var/lib/netsentinel/` and `/var/log/netsentinel/`
 - Systemd unit (least-privilege `netsentinel` user with `CAP_NET_ADMIN` / `CAP_NET_RAW`): `/lib/systemd/system/netsentinel.service`
 
 Package install/upgrade/removal **never** flushes or alters unrelated `nftables` rules.
 
 ## 6. Terminal Installation (Windows, Linux, macOS)
 
-### Linux / Kali / Ubuntu / Debian
+### Linux / Kali / Ubuntu / Debian (One-Command Setup)
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
+git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]" && netsentinel doctor && netsentinel ui
 ```
 
-### Windows (PowerShell)
+### Windows PowerShell (One-Command Setup)
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+git clone https://github.com/ABHISHEK14677/NetSentinel.git; cd NetSentinel; py -m venv .venv; .\.venv\Scripts\Activate.ps1; python -m pip install -e ".[dev]"; netsentinel doctor; netsentinel ui
 ```
 
-### macOS
+### macOS Terminal (One-Command Setup)
 ```bash
-./platforms/macos/install.sh
+git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && ./platforms/macos/install.sh && ./.venv/bin/netsentinel ui
 ```
 
 ## 7. CLI Command Reference
