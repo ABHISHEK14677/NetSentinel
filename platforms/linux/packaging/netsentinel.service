@@ -1,0 +1,17 @@
+[Unit]
+Description=NetSentinel Active Threat Protection & Automated Response Engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/netsentinel --headless --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5
+Environment=NETSENTINEL_ENV=production
+Environment=NETSENTINEL_USE_XDG=1
+Environment=HOME=/var/lib/netsentinel
+WorkingDirectory=/var/lib/netsentinel
+
+[Install]
+WantedBy=multi-user.target

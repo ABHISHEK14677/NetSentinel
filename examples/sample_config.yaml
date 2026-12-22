@@ -1,0 +1,39 @@
+# NetSentinel Sample Configuration
+# Copy values into .env or configure via environment variables.
+
+app:
+  name: NetSentinel
+  environment: development # development | production
+  log_format: text # text | json
+
+protection:
+  # MONITOR_ONLY | ASSISTED_PROTECTION | AUTOMATIC_TEMPORARY | STRICT_PREVENTION
+  mode: MONITOR_ONLY
+  dry_run_mode: true
+  firewall_modification_enabled: false
+  default_block_duration_seconds: 300
+  max_block_duration_seconds: 3600
+
+firewall:
+  # auto | linux | windows | simulator
+  backend: auto
+  fail_closed: false
+
+capture:
+  enabled: false
+  interface: auto
+  bum_window_seconds: 10
+
+allowlists:
+  protected_subnets:
+    - 127.0.0.0/8
+    - ::1/128
+  protected_ips:
+    - 127.0.0.1
+    - 0.0.0.0
+  protected_ports:
+    - 22
+    - 53
+    - 67
+    - 68
+    - 8000

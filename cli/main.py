@@ -1,0 +1,528 @@
+"""
+NetSentinel - Cross-Platform Command-Line Interface
+
+Uses the shared `netsentinel` application core, policy engine, database,
+audit ledger, and OS-specific firewall adapters.
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import sys
+from typing import Any, Dict, Optional
+
+import click
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from netsentinel.api.health import get_system_health
+from netsentinel.config.app_paths import ensure_runtime_dirs
+from netsentinel.config.config import ProtectionMode, settings
+from netsentinel.database.db_service import SessionLocal, init_db
+from netsentinel.database.models import (
+    ApprovalRequestModel,
+    AuditLogEntryModel,
+    BlockedTargetModel,
+    ResponseActionModel,
+)
+from netsentinel.threat_engine.correlator import threat_correlator
+from netsentinel.firewall.factory import firewall_adapter, get_firewall_backend_name
+from netsentinel.response.audit_logger import audit_logger
+from netsentinel.response.rollback_manager import rollback_manager
+
+console = Console()
+
+
+def _init_runtime() -> None:
+    ensure_runtime_dirs()
+    init_db()
+
+
+def _emit_json(data: Any) -> None:
+    click.echo(json.dumps(data, indent=2, default=str))
+
+
+@click.group(context_settings={"help_option_names": ["-h", "--help"]})
+def cli() -> None:
+    """NetSentinel — Cross-Platform NIDS/NIPS & Automated Response CLI."""
+
+
+@cli.command()
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def version(as_json: bool) -> None:
+    """Show NetSentinel version and platform information."""
+    payload = {
+        "app": settings.app_name,
+        "version": settings.version,
+        "python": platform.python_version(),
+        "os": platform.system(),
+        "platform": platform.platform(),
+        "firewall_backend": get_firewall_backend_name(),
+    }
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print(
+        f"[bold cyan]{settings.app_name}[/bold cyan] v{settings.version} "
+        f"(Python {payload['python']}, {payload['os']}, backend: {payload['firewall_backend']})"
+    )
+
+
+@cli.command()
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def status(as_json: bool) -> None:
+    """Show current protection mode, firewall state, and operational counts."""
+    _init_runtime()
+    caps = firewall_adapter.check_capabilities()
+    db = SessionLocal()
+    try:
+        active_blocks = db.query(BlockedTargetModel).filter_by(is_active=True).count()
+        pending_approvals = db.query(ApprovalRequestModel).filter_by(status="PENDING").count()
+        response_actions = db.query(ResponseActionModel).count()
+        audit_entries = db.query(AuditLogEntryModel).count()
+    finally:
+        db.close()
+
+    payload = {
+        "app": settings.app_name,
+        "version": settings.version,
+        "protection_mode": settings.protection_mode.value,
+        "dry_run_mode": settings.dry_run_mode,
+        "firewall_modification_enabled": settings.firewall_modification_enabled,
+        "emergency_stop_active": settings.emergency_stop_active,
+        "firewall_backend": caps.backend_name,
+        "firewall_privileged": caps.privileged,
+        "firewall_simulated": caps.simulated_mode,
+        "active_blocks": active_blocks,
+        "pending_approvals": pending_approvals,
+        "active_incidents": len(threat_correlator.active_incidents),
+        "response_actions": response_actions,
+        "audit_entries": audit_entries,
+    }
+    if as_json:
+        _emit_json(payload)
+        return
+
+    table = Table(title="NetSentinel Operational Status", show_header=False)
+    table.add_column("Field", style="bold cyan")
+    table.add_column("Value")
+    for k, v in payload.items():
+        table.add_row(k, str(v))
+    console.print(table)
+
+
+@cli.command()
+@click.option("--host", default="0.0.0.0", show_default=True, help="Bind host address.")
+@click.option("--port", default=8000, show_default=True, type=int, help="Bind TCP port.")
+@click.option("--reload", is_flag=True, help="Enable auto-reload for development.")
+def serve(host: str, port: int, reload: bool) -> None:
+    """Start the NetSentinel FastAPI server and web dashboard."""
+    import uvicorn
+
+    uvicorn_kwargs: Dict[str, Any] = {"host": host, "port": port, "reload": reload}
+    if settings.ssl_certfile and settings.ssl_keyfile:
+        uvicorn_kwargs["ssl_certfile"] = settings.ssl_certfile
+        uvicorn_kwargs["ssl_keyfile"] = settings.ssl_keyfile
+    uvicorn.run("netsentinel.main:app", **uvicorn_kwargs)
+
+
+# ── Mode Commands ─────────────────────────────────────────────────────────────
+
+
+@cli.group()
+def mode() -> None:
+    """Inspect or change the active protection mode."""
+
+
+@mode.command("show")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def mode_show(as_json: bool) -> None:
+    """Show the current protection mode and enforcement flags."""
+    payload = {
+        "protection_mode": settings.protection_mode.value,
+        "dry_run_mode": settings.dry_run_mode,
+        "firewall_modification_enabled": settings.firewall_modification_enabled,
+        "automatic_temporary_blocking_enabled": settings.automatic_temporary_blocking_enabled,
+        "automatic_permanent_blocking_enabled": settings.automatic_permanent_blocking_enabled,
+        "emergency_stop_active": settings.emergency_stop_active,
+    }
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print(Panel.fit(
+        f"Mode: [bold]{payload['protection_mode']}[/bold]\n"
+        f"Dry-Run: {payload['dry_run_mode']}\n"
+        f"Firewall Modification: {payload['firewall_modification_enabled']}\n"
+        f"Emergency Stop: {payload['emergency_stop_active']}",
+        title="Protection Policy",
+    ))
+
+
+@mode.command("set")
+@click.argument(
+    "new_mode",
+    type=click.Choice([m.value for m in ProtectionMode], case_sensitive=False),
+)
+@click.option("--operator", default="CLI_OPERATOR", show_default=True, help="Operator identity for audit log.")
+@click.option("--yes", is_flag=True, help="Confirm mode change without interactive prompt.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def mode_set(new_mode: str, operator: str, yes: bool, as_json: bool) -> None:
+    """Change the active protection mode (audited)."""
+    _init_runtime()
+    target_mode = ProtectionMode(new_mode.upper())
+    if target_mode == ProtectionMode.MODE_D and not yes:
+        if not click.confirm(f"Enable {target_mode.value} (active blocking)?", default=False):
+            raise click.Abort()
+
+    prev = settings.protection_mode.value
+    settings.protection_mode = target_mode
+    audit_logger.log_event(
+        event_type="PROTECTION_MODE_CHANGED",
+        details=f"CLI changed mode from {prev} to {target_mode.value}",
+        result="SUCCESS",
+        operator=operator,
+    )
+    payload = {"previous_mode": prev, "current_mode": target_mode.value, "operator": operator}
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print(f"[green]Protection mode updated:[/green] {prev} -> [bold]{target_mode.value}[/bold]")
+
+
+# ── Threat Commands ───────────────────────────────────────────────────────────
+
+
+@cli.group()
+def threats() -> None:
+    """Inspect or ingest threat events."""
+
+
+@threats.command("list")
+@click.option("--limit", default=20, show_default=True, type=int, help="Maximum events to display.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def threats_list(limit: int, as_json: bool) -> None:
+    """List recent threat incidents and response actions."""
+    _init_runtime()
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(ResponseActionModel)
+            .order_by(ResponseActionModel.created_at.desc())
+            .limit(max(1, limit))
+            .all()
+        )
+        items = [
+            {
+                "id": r.id,
+                "action_uuid": r.action_uuid,
+                "source_ip": r.target,
+                "category": r.action_type,
+                "risk_score": r.risk_score,
+                "severity": r.severity,
+                "status": r.status,
+                "timestamp": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in rows
+        ]
+    finally:
+        db.close()
+
+    if as_json:
+        _emit_json({"count": len(items), "threats": items})
+        return
+
+    table = Table(title=f"Recent Threat Events ({len(items)})")
+    table.add_column("ID", style="dim")
+    table.add_column("Source IP", style="cyan")
+    table.add_column("Category")
+    table.add_column("Score", justify="right")
+    table.add_column("Severity")
+    table.add_column("Timestamp")
+    for it in items:
+        table.add_row(
+            str(it["id"]),
+            str(it["source_ip"]),
+            str(it["category"]),
+            str(it["risk_score"]),
+            str(it["severity"]),
+            str(it["timestamp"] or ""),
+        )
+    console.print(table)
+
+
+@threats.command("ingest")
+@click.option("--source-ip", required=True, help="Source IP address of the event.")
+@click.option("--category", default="PORT_SCAN", show_default=True, help="Threat category.")
+@click.option("--severity", default=65, show_default=True, type=int, help="Signature severity (0-100).")
+@click.option("--description", default="CLI ingested threat event", show_default=True)
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def threats_ingest(
+    source_ip: str, category: str, severity: int, description: str, as_json: bool
+) -> None:
+    """Ingest a threat event through the shared detector and policy engine."""
+    _init_runtime()
+    from netsentinel.response.response_engine import response_engine
+    from netsentinel.threat_engine.detector import ThreatCategory, threat_detector
+
+    try:
+        cat_enum = ThreatCategory(category.upper())
+    except ValueError as exc:
+        raise click.ClickException(
+            f"Unknown category '{category}'. Valid: {[c.value for c in ThreatCategory]}"
+        ) from exc
+
+    incident = threat_detector.process_raw_event(
+        source_ip=source_ip,
+        category=cat_enum,
+        signature_severity=severity,
+        description=description,
+    )
+    decision = response_engine.handle_incident(incident)
+    payload = {
+        "incident_id": getattr(incident, "incident_id", None),
+        "source_ip": source_ip,
+        "category": cat_enum.value,
+        "risk_score": getattr(incident, "final_risk_score", None),
+        "decision": decision,
+    }
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print(f"[cyan]Processed incident[/cyan] for {source_ip} (score={payload['risk_score']}): {decision.get('status')}")
+
+
+# ── Block Commands ────────────────────────────────────────────────────────────
+
+
+@cli.group()
+def blocks() -> None:
+    """List, inspect, or roll back firewall blocks."""
+
+
+@blocks.command("list")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def blocks_list(as_json: bool) -> None:
+    """List active blocked targets in database and managed firewall rules."""
+    _init_runtime()
+    db = SessionLocal()
+    try:
+        rows = db.query(BlockedTargetModel).filter_by(is_active=True).all()
+        db_blocks = [
+            {
+                "target": r.target,
+                "target_type": r.target_type,
+                "reason": r.reason,
+                "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+            }
+            for r in rows
+        ]
+    finally:
+        db.close()
+
+    fw_rules = [r.model_dump() for r in firewall_adapter.list_managed_rules()]
+    payload = {"database_blocks": db_blocks, "firewall_rules": fw_rules}
+    if as_json:
+        _emit_json(payload)
+        return
+
+    table = Table(title=f"Active Blocks (DB: {len(db_blocks)}, Firewall: {len(fw_rules)})")
+    table.add_column("Target", style="cyan")
+    table.add_column("Type")
+    table.add_column("Reason")
+    table.add_column("Expires At")
+    for b in db_blocks:
+        table.add_row(str(b["target"]), str(b["target_type"]), str(b["reason"]), str(b["expires_at"] or "never"))
+    console.print(table)
+
+
+@blocks.command("inspect")
+@click.argument("target")
+@click.option("--direction", default="INBOUND", type=click.Choice(["INBOUND", "OUTBOUND"], case_sensitive=False))
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def blocks_inspect(target: str, direction: str, as_json: bool) -> None:
+    """Inspect database block record and verify live firewall rule state for TARGET."""
+    _init_runtime()
+    try:
+        fw_res = firewall_adapter.verify_rule(target, direction=direction.upper())
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    db = SessionLocal()
+    try:
+        rec = db.query(BlockedTargetModel).filter_by(target=target, is_active=True).first()
+        db_info = (
+            {
+                "is_active": rec.is_active,
+                "reason": rec.reason,
+                "expires_at": rec.expires_at.isoformat() if rec.expires_at else None,
+            }
+            if rec
+            else None
+        )
+    finally:
+        db.close()
+
+    payload = {"target": target, "database": db_info, "firewall": fw_res.model_dump()}
+    if as_json:
+        _emit_json(payload)
+        return
+    console.print_json(data=payload)
+
+
+@blocks.command("rollback")
+@click.argument("target")
+@click.option("--operator", default="CLI_OPERATOR", show_default=True)
+@click.option("--yes", is_flag=True, help="Confirm rollback without interactive prompt.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def blocks_rollback(target: str, operator: str, yes: bool, as_json: bool) -> None:
+    """Roll back active firewall block(s) for TARGET."""
+    _init_runtime()
+    if not yes:
+        if not click.confirm(f"Roll back active block(s) for {target}?", default=False):
+            raise click.Abort()
+    res = rollback_manager.rollback_target(target, operator=operator)
+    if as_json:
+        _emit_json(res)
+    else:
+        console.print(f"[green]Rollback result for {target}:[/green] {res}")
+
+
+# ── Approvals & Audit ─────────────────────────────────────────────────────────
+
+
+@cli.group()
+def approvals() -> None:
+    """Inspect Mode B operator approval requests."""
+
+
+@approvals.command("list")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def approvals_list(as_json: bool) -> None:
+    """List pending operator approval requests."""
+    _init_runtime()
+    db = SessionLocal()
+    try:
+        rows = db.query(ApprovalRequestModel).filter_by(status="PENDING").all()
+        items = [
+            {
+                "id": r.id,
+                "approval_uuid": r.approval_uuid,
+                "target": r.target,
+                "action_type": r.action_type,
+                "risk_score": r.risk_score,
+                "status": r.status,
+            }
+            for r in rows
+        ]
+    finally:
+        db.close()
+
+    if as_json:
+        _emit_json({"count": len(items), "approvals": items})
+        return
+    table = Table(title=f"Pending Operator Approvals ({len(items)})")
+    table.add_column("UUID")
+    table.add_column("Target", style="cyan")
+    table.add_column("Action")
+    table.add_column("Risk", justify="right")
+    for it in items:
+        table.add_row(str(it["approval_uuid"]), str(it["target"]), str(it["action_type"]), str(it["risk_score"]))
+    console.print(table)
+
+
+@cli.group()
+def audit() -> None:
+    """Inspect and verify the tamper-evident audit ledger."""
+
+
+@audit.command("verify")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def audit_verify(as_json: bool) -> None:
+    """Verify SHA-256 / HMAC integrity of the audit log chain."""
+    _init_runtime()
+    result = audit_logger.verify_chain_integrity()
+    valid = bool(result.get("valid", False))
+    if as_json:
+        _emit_json(result)
+    else:
+        if valid:
+            console.print(f"[green]Audit chain VERIFIED[/green] ({result.get('entries_checked', 0)} entries).")
+        else:
+            console.print(f"[bold red]Audit chain TAMPERED or INVALID:[/bold red] {result}")
+    if not valid:
+        sys.exit(2)
+
+
+# ── Health & Doctor ───────────────────────────────────────────────────────────
+
+
+@cli.command()
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def health(as_json: bool) -> None:
+    """Check system resource health and firewall adapter status."""
+    sys_health = get_system_health()
+    fw_health = firewall_adapter.health_check().model_dump()
+    payload = {"system": sys_health, "firewall": fw_health}
+    if as_json:
+        _emit_json(payload)
+    else:
+        console.print(f"System Health: [bold]{sys_health.get('health_status', 'UNKNOWN')}[/bold]")
+        console.print(f"Firewall ({fw_health['backend_name']}): {fw_health['message']}")
+    if not fw_health.get("success", False):
+        sys.exit(2)
+
+
+@cli.command()
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def doctor(as_json: bool) -> None:
+    """Run cross-platform diagnostics (Python, OS, firewall, DB, audit chain)."""
+    _init_runtime()
+    caps = firewall_adapter.check_capabilities()
+    audit_res = audit_logger.verify_chain_integrity()
+    db_ok = True
+    db_err: Optional[str] = None
+    try:
+        db = SessionLocal()
+        db.query(BlockedTargetModel).count()
+        db.close()
+    except Exception as exc:
+        db_ok = False
+        db_err = str(exc)
+
+    report = {
+        "os": platform.system(),
+        "platform": platform.platform(),
+        "python_version": platform.python_version(),
+        "protection_mode": settings.protection_mode.value,
+        "dry_run_mode": settings.dry_run_mode,
+        "database_ok": db_ok,
+        "database_error": db_err,
+        "audit_chain_valid": bool(audit_res.get("valid", False)),
+        "firewall": caps.model_dump(),
+    }
+    if as_json:
+        _emit_json(report)
+    else:
+        table = Table(title="NetSentinel Doctor Diagnostics", show_header=False)
+        table.add_column("Check", style="bold cyan")
+        table.add_column("Result")
+        table.add_row("OS / Platform", f"{report['os']} ({report['platform']})")
+        table.add_row("Python", report["python_version"])
+        table.add_row("Database", "OK" if db_ok else f"FAILED: {db_err}")
+        table.add_row("Audit Chain", "VALID" if report["audit_chain_valid"] else "INVALID")
+        table.add_row("Firewall Backend", caps.backend_name)
+        table.add_row("Firewall Available", str(caps.available))
+        table.add_row("Firewall Privileged", str(caps.privileged))
+        table.add_row("Simulated Mode", str(caps.simulated_mode))
+        for w in caps.warnings:
+            table.add_row("Warning", f"[yellow]{w}[/yellow]")
+        console.print(table)
+
+    if not db_ok or not report["audit_chain_valid"]:
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    cli()

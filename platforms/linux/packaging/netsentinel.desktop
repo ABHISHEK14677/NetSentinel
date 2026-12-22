@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=NetSentinel
+GenericName=Active Threat Protection Console
+Comment=Unified Active Threat Protection & Automated Response Engine
+Exec=/usr/bin/netsentinel
+Icon=netsentinel
+Terminal=false
+Categories=Network;Security;System;
+Keywords=firewall;ids;security;network;nftables;
+StartupWMClass=NetSentinel

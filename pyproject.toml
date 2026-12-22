@@ -1,0 +1,93 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netsentinel"
+version = "14.0.0"
+description = "Cross-platform Network Intrusion Detection and Prevention System (NIDS/NIPS)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "NetSentinel Contributors"}
+]
+keywords = ["nids", "nips", "firewall", "nftables", "windows-firewall", "security", "ml", "fastapi"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: System :: Networking :: Firewalls",
+]
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "sqlalchemy>=2.0.0",
+    "pydantic>=2.7.0",
+    "jinja2>=3.1.4",
+    "python-multipart>=0.0.9",
+    "psutil>=5.9.8",
+    "httpx>=0.27.0",
+    "requests>=2.31.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+    "numpy>=1.26.0",
+    "scikit-learn>=1.4.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+capture = [
+    "scapy>=2.5.0",
+]
+desktop = [
+    "pillow>=10.3.0",
+    "pywebview>=5.1; sys_platform == 'win32'",
+]
+windows = [
+    "pywebview>=5.1; sys_platform == 'win32'",
+    "pillow>=10.3.0",
+]
+linux = [
+    "pillow>=10.3.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+    "mypy>=1.10.0",
+]
+
+[project.scripts]
+netsentinel = "cli.main:cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["netsentinel*", "cli*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+markers = [
+    "unit: Fast unit tests using simulator/mocks",
+    "integration: Cross-module integration tests",
+    "platform_linux: Linux/nftables specific tests",
+    "platform_windows: Windows Defender Firewall specific tests",
+    "e2e: End-to-end API/CLI workflow tests",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true

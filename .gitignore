@@ -22,21 +22,31 @@ wheels/
 *.egg
 
 # Virtual environments
+.venv/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Environment & local secrets
+.env
+.env.local
 
 # Testing & Cache
 .pytest_cache/
 .coverage
 htmlcov/
 .tox/
+.mypy_cache/
+.ruff_cache/
 
-# NetSentinel SQLite databases & logs
+# NetSentinel SQLite databases, logs & evidence
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 *.log
+logs/
 database/*.json
 database/*.pkl
 evidence/
