@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetSentinel — Security Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem("netsentinel_theme");
+                if (savedTheme === "light" || savedTheme === "dark") {
+                    document.documentElement.setAttribute("data-theme", savedTheme);
+                }
+                localStorage.removeItem("netsentinel_auth");
+                localStorage.removeItem("netsentinel_user");
+                if (!sessionStorage.getItem("netsentinel_auth")) {
+                    window.location.replace("/login");
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div id="appContainer" class="app-shell">
+        <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+        <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+            <div class="sidebar-brand">
+                <a href="#overview" class="brand-link" data-nav="overview">
+                    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
+                        <path d="M16 2.5 4.5 7.5v7.8c0 7.2 4.8 12.5 11.5 14.4 6.7-1.9 11.5-7.2 11.5-14.4V7.5L16 2.5Z" fill="#e8f0fe" stroke="#1a73e8" stroke-width="2"/>
+                        <circle cx="16" cy="15" r="3.4" fill="#1a73e8"/>
+                    </svg>
+                    <span>NetSentinel</span>
+                </a>
+                <span class="brand-ver" id="appVersionBadge">NIPS</span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-group">
+                    <div class="nav-group-label">Monitor</div>
+                    <button type="button" class="nav-item active" data-nav="overview">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        <span>Overview</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="blocks">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 9 6 6M15 9l-6 6"/></svg>
+                        <span>Firewall Blocks</span>
+                        <span class="nav-count count-danger is-zero" id="navCountBlocks">0</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="devices">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                        <span>Devices</span>
+                        <span class="nav-count is-zero" id="navCountQuarantined">0</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="intel">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+                        <span>Threat Intel</span>
+                    </button>
+                </div>
+
+                <div class="nav-group">
+                    <div class="nav-group-label">Governance</div>
+                    <button type="button" class="nav-item" data-nav="approvals">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        <span>Approvals</span>
+                        <span class="nav-count count-warning is-zero" id="navCountApprovals">0</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="actions">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+                        <span>Action History</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="audit">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        <span>Audit Ledger</span>
+                    </button>
+                </div>
+
+                <div class="nav-group">
+                    <div class="nav-group-label">Lab &amp; System</div>
+                    <button type="button" class="nav-item" data-nav="lab">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/><path d="M7.5 15h9"/></svg>
+                        <span>Lab &amp; Tests</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="allowlist">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                        <span>Allowlist</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="system">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                        <span>System Health</span>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="hw-mini" id="sidebarHwStatus" role="button" tabindex="0" title="Inspect hardware and system health">
+                    <span class="status-dot dot-success" id="sidebarEspDot"></span>
+                    <div class="hw-mini-info">
+                        <span class="hw-mini-title">ESP32 Auxiliary</span>
+                        <span class="hw-mini-sub" id="sidebarEspText">Checking telemetry…</span>
+                    </div>
+                </div>
+
+                <div class="operator-row">
+                    <div class="operator-info">
+                        <div class="operator-avatar" id="operatorAvatar">AD</div>
+                        <div class="operator-meta">
+                            <span class="operator-name" id="currentLoggedUser">admin</span>
+                            <span class="operator-role">Operator</span>
+                        </div>
+                    </div>
+                    <div class="operator-actions">
+                        <button type="button" class="icon-btn" id="btnThemeToggle" title="Switch theme" aria-label="Switch color theme">
+                            <svg class="icon" id="iconSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                            <svg class="icon" id="iconMoon" viewBox="0 0 24 24" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        </button>
+                        <button type="button" class="icon-btn" id="btnLogout" title="Sign out" aria-label="Sign out of NetSentinel">
+                            <svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="main-column">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="icon-btn mobile-menu-btn" id="btnMobileMenu" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sidebar">
+                        <svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                    </button>
+                    <h1 class="page-title" id="topbarTitle">Overview</h1>
+                </div>
+
+                <div class="topbar-right">
+                    <div class="mode-select-wrap" title="Switch active protection mode">
+                        <span class="status-dot dot-info" id="currentModeDot"></span>
+                        <select id="topbarModeSelect" class="topbar-mode-select" aria-label="Protection mode">
+                            <option value="MONITOR_ONLY">Mode A · Monitor Only</option>
+                            <option value="ASSISTED_PROTECTION">Mode B · Assisted</option>
+                            <option value="AUTOMATIC_TEMPORARY">Mode C · Auto Temp</option>
+                            <option value="STRICT_PREVENTION">Mode D · Strict</option>
+                        </select>
+                    </div>
+
+                    <button type="button" id="btnToggleDryRun" class="env-toggle is-dryrun" title="Toggle between dry-run preview and live firewall enforcement">
+                        <span class="status-dot dot-warning" id="dryRunDot"></span>
+                        <span id="dryRunText">Dry-Run</span>
+                    </button>
+
+                    <button type="button" id="btnSoundToggle" class="icon-btn" title="Toggle audio alert beep" aria-label="Toggle audio alert beep">
+                        <svg class="icon" id="iconSoundOn" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                        <svg class="icon" id="iconSoundOff" viewBox="0 0 24 24" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                    </button>
+
+                    <button type="button" id="btnExportReport" class="btn btn-secondary btn-sm" title="Download incident &amp; audit summary report">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span class="hide-xs">Export Report</span>
+                    </button>
+
+                    <button type="button" id="btnEmergencyStop" class="btn btn-danger-outline btn-sm">
+                        <svg class="icon" viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <span class="hide-xs" id="emergencyStopLabel">Emergency Stop</span>
+                    </button>
+                </div>
+            </header>
+
+            <main class="content-wrap">
+                <div id="emergencyBanner" class="callout-banner callout-danger" style="display: none;" role="alert">
+                    <div class="callout-left">
+                        <svg class="icon callout-icon" viewBox="0 0 24 24"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <div class="callout-text">
+                            <strong>Emergency Stop active.</strong>
+                            <span>Automated enforcement is paused and active firewall restrictions were cleared.</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnBannerClearStop">Restore Enforcement</button>
+                </div>
+
+                <div id="approvalsBanner" class="callout-banner callout-warning" style="display: none;" role="status">
+                    <div class="callout-left">
+                        <svg class="icon callout-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        <div class="callout-text">
+                            <strong id="approvalsBannerTitle">Pending operator approval</strong>
+                            <span>Assisted protection requires review before enforcing proposed rules.</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-nav="approvals">Review Queue</button>
+                </div>
+
+                <!-- ═══ VIEW 1: OVERVIEW ═══ -->
+                <section id="view-overview" class="view-pane active">
+                    <div class="kpi-grid">
+                        <button type="button" class="kpi-cell" data-nav="blocks">
+                            <div class="kpi-text">
+                                <span class="kpi-label">Active Firewall Blocks</span>
+                                <div class="kpi-value-row">
+                                    <span class="kpi-value" id="cntActiveBlocks">—</span>
+                                    <span class="kpi-foot foot-muted">Auto-expiring</span>
+                                </div>
+                            </div>
+                        </button>
+                        <button type="button" class="kpi-cell" data-nav="approvals">
+                            <div class="kpi-text">
+                                <span class="kpi-label">Pending Approvals</span>
+                                <div class="kpi-value-row">
+                                    <span class="kpi-value" id="cntApprovals">—</span>
+                                    <span class="kpi-foot foot-warn">Mode B queue</span>
+                                </div>
+                            </div>
+                        </button>
+                        <button type="button" class="kpi-cell" data-nav="devices">
+                            <div class="kpi-text">
+                                <span class="kpi-label">Quarantined Devices</span>
+                                <div class="kpi-value-row">
+                                    <span class="kpi-value" id="cntQuarantined">—</span>
+                                    <span class="kpi-foot foot-muted">LAN isolated</span>
+                                </div>
+                            </div>
+                        </button>
+                        <button type="button" class="kpi-cell" data-nav="actions">
+                            <div class="kpi-text">
+                                <span class="kpi-label">Verified Enforcements</span>
+                                <div class="kpi-value-row">
+                                    <span class="kpi-value" id="cntVerified">—</span>
+                                    <span class="kpi-foot">Confirmed</span>
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="hero-grid">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Integrity &amp; Readiness</h2>
+                                </div>
+                                <span class="status-badge status-neutral" id="overviewChainPill">Checking…</span>
+                            </div>
+                            <div class="readiness-meter-wrap">
+                                <div class="meter-head">
+                                    <span class="meter-label">Suite Pass Rate</span>
+                                    <span class="meter-value" id="readinessSuitePct">100%</span>
+                                </div>
+                                <div class="meter-track"><div class="meter-fill" id="readinessSuiteBar" style="width: 100%"></div></div>
+                            </div>
+                            <div class="kv-list">
+                                <div class="kv-row">
+                                    <span class="kv-key">Ledger entries</span>
+                                    <span class="kv-val mono" id="ovAuditCount">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Test suite</span>
+                                    <span class="kv-val mono" id="ovTestSummary">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">ESP32 unit</span>
+                                    <span class="kv-val" id="ovEspStatus">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Tamper sensor</span>
+                                    <span class="kv-val"><span id="ovEspTamper" class="status-badge status-success">Secured</span></span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Latest SHA-256</span>
+                                    <button type="button" class="hash-btn" id="ovHashCopyBtn" title="Click to copy full SHA-256 hash">
+                                        <span id="ovAuditHash">—</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="panel-footer">
+                                <button type="button" class="btn btn-secondary btn-sm" id="btnOvVerifyChain">Verify Chain</button>
+                                <button type="button" class="btn btn-ghost btn-sm" data-nav="audit">Open Ledger</button>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Threat &amp; Enforcement Trend</h2>
+                                </div>
+                                <span class="status-badge status-info" id="trendTotalPill">Live telemetry</span>
+                            </div>
+                            <div class="panel-body">
+                                <div class="chart-box">
+                                    <svg id="threatTrendSvg" class="chart-svg" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Threat risk trend chart"></svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid-overview">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Active Restrictions</h2>
+                                </div>
+                                <button type="button" class="btn btn-ghost btn-sm" data-nav="blocks">View all</button>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Target</th>
+                                            <th>Reason</th>
+                                            <th>Risk</th>
+                                            <th>Expires</th>
+                                            <th class="cell-actions">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="overviewBlocksTbody">
+                                        <tr><td colspan="5" class="empty-state">Loading active restrictions…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Threat Category Breakdown</h2>
+                                </div>
+                                <button type="button" class="btn btn-ghost btn-sm" data-nav="intel">Threat Intel</button>
+                            </div>
+                            <div class="panel-body">
+                                <div id="categoryBarsContainer" class="category-bars">
+                                    <div class="empty-state">Collecting threat distribution…</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Recent Response Lifecycle</h2>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm" data-nav="actions">View full history</button>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Target</th>
+                                        <th>Action</th>
+                                        <th>Risk</th>
+                                        <th>Execution</th>
+                                        <th>Verification</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="overviewActionsTbody">
+                                    <tr><td colspan="6" class="empty-state">Loading response activity…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 2: FIREWALL BLOCKS & THREAT SIMULATOR ═══ -->
+                <section id="view-blocks" class="view-pane">
+                    <div class="grid-split-form">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Firewall Blocks &amp; Restrictions</h2>
+                                </div>
+                                <div class="panel-actions">
+                                    <div class="search-wrap">
+                                        <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                        <input type="text" id="filterBlocksInput" class="input input-sm input-search" placeholder="Filter IP, domain, reason…">
+                                    </div>
+                                    <select id="sortBlocksSelect" class="select input-sm" style="width: auto;" aria-label="Sort firewall blocks">
+                                        <option value="newest">Newest</option>
+                                        <option value="risk">Highest Risk</option>
+                                        <option value="expiry">Expiring Soon</option>
+                                    </select>
+                                    <div class="filter-group" id="blocksFilterTabs">
+                                        <button type="button" class="filter-tab active" data-filter="active">Active</button>
+                                        <button type="button" class="filter-tab" data-filter="all">All</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Target</th>
+                                            <th>Reason</th>
+                                            <th>Risk</th>
+                                            <th>Blocked</th>
+                                            <th>Remaining</th>
+                                            <th>Status</th>
+                                            <th class="cell-actions">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="blockedTargetsTbody">
+                                        <tr><td colspan="7" class="empty-state">Loading blocked targets…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Custom Threat Ingest</h2>
+                                </div>
+                            </div>
+                            <div class="panel-body">
+                                <form id="simulateThreatForm" class="form-grid">
+                                    <div class="field">
+                                        <label for="simCategory">Threat Category</label>
+                                        <select id="simCategory" class="select">
+                                            <option value="PORT_SCAN">Port Scan &amp; Recon</option>
+                                            <option value="BRUTE_FORCE">SSH / Auth Brute-Force</option>
+                                            <option value="DOS_RATE_ANOMALY">DoS Rate Anomaly</option>
+                                            <option value="MALWARE_C2">Malware C2 Communication</option>
+                                            <option value="ARP_SPOOFING">ARP Spoofing / MitM</option>
+                                            <option value="DNS_TUNNELING">DNS Tunneling / Covert C2</option>
+                                            <option value="RANSOMWARE_LATERAL">Ransomware Lateral SMB</option>
+                                            <option value="DATA_EXFILTRATION">Data Exfiltration Burst</option>
+                                            <option value="CRYPTOMINING">Cryptomining Stratum Pool</option>
+                                            <option value="WEB_EXPLOIT">Web / SQLi Exploit</option>
+                                            <option value="SUSPICIOUS_DNS">Suspicious DNS Query</option>
+                                            <option value="UNAUTHORIZED_DEVICE">Unauthorized Device Discovery</option>
+                                            <option value="AI_ANOMALY">AI Anomaly Indicator Only</option>
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="simIp">Source IP / Subnet</label>
+                                        <input type="text" id="simIp" class="input mono" value="198.51.100.77" placeholder="e.g. 198.51.100.77">
+                                    </div>
+                                    <div class="field">
+                                        <label for="simDomain">Domain / IoC (optional)</label>
+                                        <input type="text" id="simDomain" class="input mono" placeholder="e.g. c2-evil-botnet.bad">
+                                    </div>
+                                    <div class="form-row-2">
+                                        <div class="field">
+                                            <label for="simSeverity">IDS Severity (0–100)</label>
+                                            <input type="number" id="simSeverity" class="input mono tabular" value="85" min="0" max="100">
+                                        </div>
+                                        <div class="field">
+                                            <label for="simAiScore">AI Anomaly (0–100)</label>
+                                            <input type="number" id="simAiScore" class="input mono tabular" value="70" min="0" max="100">
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-block" id="btnIngestEvent">
+                                        Ingest Event
+                                    </button>
+                                </form>
+                                <div id="lastIngestResult" class="detail-list" style="margin-top: 14px; display: none;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 3: DEVICES & QUARANTINE ═══ -->
+                <section id="view-devices" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Quarantined Endpoints</h2>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>MAC / IP Address</th>
+                                        <th>Method</th>
+                                        <th>Enforcement Point</th>
+                                        <th>Reason</th>
+                                        <th class="cell-actions">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="quarantinedTbody">
+                                    <tr><td colspan="5" class="empty-state">Loading quarantined devices…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Monitored Device Inventory</h2>
+                            </div>
+                            <div class="panel-actions">
+                                <div class="search-wrap">
+                                    <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                    <input type="text" id="filterDevicesInput" class="input input-sm input-search" placeholder="Search IP, hostname, MAC…">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>IP / Hostname</th>
+                                        <th>MAC Address</th>
+                                        <th>Trust Status</th>
+                                        <th>Risk Score</th>
+                                        <th class="cell-actions">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="deviceInventoryTbody">
+                                    <tr><td colspan="5" class="empty-state">Loading device inventory…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 4: THREAT INTELLIGENCE ═══ -->
+                <section id="view-intel" class="view-pane">
+                    <div class="grid-split-form">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Threat Intelligence Feed</h2>
+                                </div>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshIntel">Refresh Feed</button>
+                            </div>
+                            <div class="table-wrap">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Indicator</th>
+                                            <th>Type</th>
+                                            <th>Reputation</th>
+                                            <th>Confidence</th>
+                                            <th>Source</th>
+                                            <th>Freshness</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="threatIntelFeedTbody">
+                                        <tr><td colspan="6" class="empty-state">Loading threat intelligence feed…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Indicator Reputation Lookup</h2>
+                                </div>
+                            </div>
+                            <div class="panel-body">
+                                <form id="intelLookupForm" class="form-grid">
+                                    <div class="field">
+                                        <label for="intelIndicatorInput">IP Address or Domain</label>
+                                        <input type="text" id="intelIndicatorInput" class="input mono" value="198.51.100.55" placeholder="e.g. c2-evil-botnet.bad">
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-block">Check Reputation</button>
+                                </form>
+                                <div id="intelLookupResult" class="intel-result-card" style="display: none;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 5: APPROVALS ═══ -->
+                <section id="view-approvals" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Operator Approval Queue</h2>
+                            </div>
+                            <span class="status-badge status-neutral" id="approvalsQueueCount">0 pending</span>
+                        </div>
+                        <div class="panel-body">
+                            <div id="approvalRequestsList" class="approval-list">
+                                <div class="empty-state"><strong>Queue is clear</strong>No protective actions are awaiting operator approval.</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 6: ACTION HISTORY ═══ -->
+                <section id="view-actions" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Response Actions &amp; Verification Lifecycle</h2>
+                            </div>
+                            <div class="panel-actions">
+                                <div class="search-wrap">
+                                    <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                    <input type="text" id="filterActionsInput" class="input input-sm input-search" placeholder="Filter target or action…">
+                                </div>
+                                <div class="filter-group" id="actionsFilterTabs">
+                                    <button type="button" class="filter-tab active" data-filter="all">All</button>
+                                    <button type="button" class="filter-tab" data-filter="verified">Verified</button>
+                                    <button type="button" class="filter-tab" data-filter="rolled_back">Rolled Back</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Target</th>
+                                        <th>Action Type</th>
+                                        <th>Mode</th>
+                                        <th>Authorization</th>
+                                        <th>Execution</th>
+                                        <th>Verification</th>
+                                        <th class="cell-actions">Rollback</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentActionsTbody">
+                                    <tr><td colspan="8" class="empty-state">Loading action history…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 7: AUDIT LEDGER ═══ -->
+                <section id="view-audit" class="view-pane">
+                    <div class="audit-strip">
+                        <div class="audit-stat-group">
+                            <div class="audit-stat">
+                                <span class="audit-stat-label">Chain Status</span>
+                                <span id="auditChainBadge" class="status-badge status-neutral" style="margin-top: 4px; width: fit-content;">Checking…</span>
+                            </div>
+                            <div class="audit-stat">
+                                <span class="audit-stat-label">Verified Entries</span>
+                                <span class="audit-stat-value" id="auditTotalEntries">—</span>
+                            </div>
+                            <div class="audit-stat">
+                                <span class="audit-stat-label">Continuity</span>
+                                <span class="kv-val" id="auditContinuityStatus" style="margin-top: 4px; font-size: 13px;">—</span>
+                            </div>
+                        </div>
+
+                        <div class="audit-hash-wrap">
+                            <span class="audit-stat-label">Latest SHA-256 Chained Hash</span>
+                            <button type="button" class="hash-btn" id="auditHashCopyBtn" title="Click to copy full SHA-256 hash">
+                                <span id="auditLatestHash">—</span>
+                                <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                        </div>
+
+                        <div class="panel-actions">
+                            <button type="button" id="btnVerifyAuditChain" class="btn btn-primary btn-sm">Verify Chain</button>
+                            <button type="button" id="btnRefreshAudit" class="btn btn-secondary btn-sm">Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Tamper-Evident Audit Entries</h2>
+                            </div>
+                            <div class="search-wrap">
+                                <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                <input type="text" id="filterAuditInput" class="input input-sm input-search" placeholder="Search event, operator, target…">
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table audit-table">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Event Type</th>
+                                        <th>Operator</th>
+                                        <th>Target</th>
+                                        <th>Result</th>
+                                        <th>Details</th>
+                                        <th>Hash</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="auditEntriesTbody">
+                                    <tr><td colspan="7" class="empty-state">Loading audit ledger…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 8: LAB & TESTS ═══ -->
+                <section id="view-lab" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Lab Attack Scenario Matrix</h2>
+                            </div>
+                            <div class="panel-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" id="btnSimulateBatch">Simulate Batch (5)</button>
+                                <button type="button" id="btnRunScenariosMain" class="btn btn-primary btn-sm btn-run-all-scenarios">Run All 8 Scenarios</button>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 56px;">ID</th>
+                                        <th>Scenario</th>
+                                        <th>Target</th>
+                                        <th>Category</th>
+                                        <th>Risk Score</th>
+                                        <th>Action</th>
+                                        <th>Status</th>
+                                        <th class="cell-actions">Run</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="scenarioMatrixTbody">
+                                    <tr><td colspan="8" class="empty-state">Loading scenario matrix…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Automated Verification Suite</h2>
+                            </div>
+                            <div class="panel-actions">
+                                <span id="testSuiteBadge" class="status-badge status-neutral">Loading…</span>
+                                <button type="button" id="btnRunSuiteMain" class="btn btn-primary btn-sm btn-run-tests">Run All Tests</button>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="suite-summary-grid" id="suiteSummaryGrid">
+                                <div class="suite-box">
+                                    <div class="suite-box-head">
+                                        <span class="suite-name">Protection Engine</span>
+                                        <span class="suite-count" id="suitePeCount">—</span>
+                                    </div>
+                                    <div class="meter-track"><div class="meter-fill" id="suitePeBar" style="width: 0%"></div></div>
+                                    <span class="suite-path">tests/test_protection_engine.py</span>
+                                </div>
+                                <div class="suite-box">
+                                    <div class="suite-box-head">
+                                        <span class="suite-name">Android ADB Security</span>
+                                        <span class="suite-count" id="suiteAdbCount">—</span>
+                                    </div>
+                                    <div class="meter-track"><div class="meter-fill" id="suiteAdbBar" style="width: 0%"></div></div>
+                                    <span class="suite-path">tests/test_adb_device.py</span>
+                                </div>
+                                <div class="suite-box">
+                                    <div class="suite-box-head">
+                                        <span class="suite-name">BCAST IDS &amp; ML</span>
+                                        <span class="suite-count" id="suiteMlCount">—</span>
+                                    </div>
+                                    <div class="meter-track"><div class="meter-fill" id="suiteMlBar" style="width: 0%"></div></div>
+                                    <span class="suite-path">tests/test_bcast_ids_ml.py</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <span>Last run: <strong id="testSuiteLastRun" class="text-mono">—</strong></span>
+                            <span>Duration: <strong id="testSuiteDuration" class="text-mono">—</strong></span>
+                            <span>Pass rate: <strong id="testSuitePassRate" class="text-mono">—</strong></span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 9: ALLOWLIST ═══ -->
+                <section id="view-allowlist" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Protected Infrastructure &amp; Allowlist</h2>
+                            </div>
+                            <div class="panel-actions">
+                                <div class="search-wrap">
+                                    <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                                    <input type="text" id="filterAllowlistInput" class="input input-sm input-search" placeholder="Filter allowlist…">
+                                </div>
+                                <button type="button" id="btnAddAllowlist" class="btn btn-primary btn-sm">Add Protected Asset</button>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            <div class="allowlist-grid" id="allowlistTags">
+                                <div class="empty-state">Loading allowlisted assets…</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 10: SYSTEM HEALTH ═══ -->
+                <section id="view-system" class="view-pane">
+                    <div class="grid-2">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <div class="panel-header-left">
+                                    <h2 class="panel-title">Host Resources</h2>
+                                </div>
+                                <span class="status-badge status-neutral" id="sysHealthBadge">Checking…</span>
+                            </div>
+                            <div class="panel-body">
+                                <div class="meter-list">
+                                    <div class="meter-item">
+                                        <div class="meter-head">
+                                            <span class="meter-label">CPU Utilization</span>
+                                            <span class="meter-value" id="sysCpuVal">—</span>
+                                        </div>
+                                        <div class="meter-track"><div class="meter-fill" id="sysCpuBar" style="width: 0%"></div></div>
+                                    </div>
+                                    <div class="meter-item">
+                                        <div class="meter-head">
+                                            <span class="meter-label">Memory Usage</span>
+                                            <span class="meter-value" id="sysRamVal">—</span>
+                                        </div>
+                                        <div class="meter-track"><div class="meter-fill fill-info" id="sysRamBar" style="width: 0%"></div></div>
+                                    </div>
+                                    <div class="meter-item">
+                                        <div class="meter-head">
+                                            <span class="meter-label">Disk Usage</span>
+                                            <span class="meter-value" id="sysDiskVal">—</span>
+                                        </div>
+                                        <div class="meter-track"><div class="meter-fill" id="sysDiskBar" style="width: 0%"></div></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="kv-list kv-list-bordered">
+                                <div class="kv-row">
+                                    <span class="kv-key">Host IP</span>
+                                    <span class="kv-val mono" id="sysHostIp">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Host MAC ID</span>
+                                    <span class="kv-val mono" id="sysHostMac">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Platform</span>
+                                    <span class="kv-val mono" id="sysPlatform" style="font-size: 11.5px;">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Host uptime</span>
+                                    <span class="kv-val mono" id="sysUptime">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Network RX / TX</span>
+                                    <span class="kv-val mono" id="sysNetIo">—</span>
+                                </div>
+                                <div class="kv-row">
+                                    <span class="kv-key">Process PID</span>
+                                    <span class="kv-val mono" id="sysPid">—</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stack">
+                            <div class="panel">
+                                <div class="panel-header">
+                                    <div class="panel-header-left">
+                                        <h2 class="panel-title">Detection, Ingestion &amp; Alerting</h2>
+                                    </div>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="btnTestEmail">Test SMTP</button>
+                                </div>
+                                <div class="kv-list">
+                                    <div class="kv-row">
+                                        <span class="kv-key">ML anomaly engine</span>
+                                        <span class="kv-val" id="sysMlStatus">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">BUM packet capture</span>
+                                        <span class="kv-val" id="sysCaptureStatus">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Runtime platform</span>
+                                        <span class="kv-val mono" id="sysRuntimePlatform">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Gateway mode</span>
+                                        <span class="kv-val mono" id="sysGatewayMode">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Batch collector ingest</span>
+                                        <span class="kv-val mono">POST /api/threats/ingest/batch</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Prometheus metrics</span>
+                                        <span class="kv-val mono">GET /metrics</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Forensic Evidence Vault</h2>
+                            </div>
+                            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshEvidence">Refresh</button>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Artifact</th>
+                                        <th>Target / MAC</th>
+                                        <th>Anomaly Score</th>
+                                        <th>Size</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="evidenceVaultTbody">
+                                    <tr><td colspan="4" class="empty-state">No forensic PCAP artifacts captured yet.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 11: ESP32 AUXILIARY ═══ -->
+                <section id="view-esp32" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">ESP32 Auxiliary Unit</h2>
+                            </div>
+                            <span id="esp32Badge" class="status-badge status-neutral">Checking…</span>
+                        </div>
+                        <div class="kv-list">
+                            <div class="kv-row">
+                                <span class="kv-key">Firmware</span>
+                                <span class="kv-val mono" id="esp32Fw">v1.4.2-sec</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Tamper sensor</span>
+                                <span class="kv-val" id="esp32Tamper">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Last heartbeat</span>
+                                <span class="kv-val mono" id="esp32Heartbeat">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Telemetry endpoint</span>
+                                <span class="kv-val mono">POST /api/esp32/telemetry</span>
+                            </div>
+                        </div>
+                        <div class="panel-footer">
+                            <span>Hardware watchdog is polled every 3.5s</span>
+                            <button type="button" class="btn btn-secondary btn-sm" data-nav="overview">Back to Overview</button>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- Approval Review Modal -->
+    <div id="approvalModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="approvalModalTitle">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 class="modal-title" id="approvalModalTitle">Review Protective Action</h3>
+                <button type="button" class="icon-btn" id="btnCloseApprovalModal" aria-label="Close modal">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Authorize or reject this proposed enforcement rule before it is applied.</p>
+                <div class="detail-list">
+                    <div class="detail-row"><span>Target</span><code id="modalTarget">—</code></div>
+                    <div class="detail-row"><span>Action</span><code id="modalAction">—</code></div>
+                    <div class="detail-row"><span>Risk Score</span><span id="modalRisk">—</span></div>
+                    <div class="detail-row"><span>Proposed Rule</span><code id="modalRule">—</code></div>
+                    <div class="detail-row"><span>Potential Impact</span><span id="modalImpact">—</span></div>
+                    <div class="detail-row"><span>Duration</span><span class="mono" id="modalDuration">—</span></div>
+                </div>
+                <div class="field">
+                    <label for="approvalJustification">Operator Justification (optional)</label>
+                    <input type="text" id="approvalJustification" class="input" placeholder="e.g. Verified malicious SSH brute-force">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="btnModalReject">Reject Action</button>
+                <button type="button" class="btn btn-danger" id="btnModalApprove">Authorize &amp; Enforce</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generic Confirmation Modal -->
+    <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+        <div class="modal-dialog modal-dialog-sm">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmModalTitle">Confirm action</h3>
+                <button type="button" class="icon-btn" id="btnCloseConfirmModal" aria-label="Close modal">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmModalMessage">—</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="btnConfirmCancel">Cancel</button>
+                <button type="button" class="btn btn-danger" id="btnConfirmAccept">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Allowlist Asset Modal -->
+    <div id="allowlistModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="allowlistModalTitle">
+        <div class="modal-dialog modal-dialog-md">
+            <div class="modal-header">
+                <h3 class="modal-title" id="allowlistModalTitle">Add Protected Asset</h3>
+                <button type="button" class="icon-btn" id="btnCloseAllowlistModal" aria-label="Close modal">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <form id="allowlistForm">
+                <div class="modal-body">
+                    <div class="field">
+                        <label for="allowAssetType">Asset Type</label>
+                        <select id="allowAssetType" class="select">
+                            <option value="IP">IP Address</option>
+                            <option value="SUBNET">Subnet (CIDR)</option>
+                            <option value="MAC">MAC Address</option>
+                            <option value="DOMAIN">Domain</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="allowAssetValue">Value</label>
+                        <input type="text" id="allowAssetValue" class="input mono" placeholder="e.g. 192.168.1.1" required>
+                    </div>
+                    <div class="field">
+                        <label for="allowAssetDesc">Description</label>
+                        <input type="text" id="allowAssetDesc" class="input" placeholder="e.g. Primary Gateway Router" required>
+                    </div>
+                    <label class="check-label">
+                        <input type="checkbox" id="allowAssetEssential">
+                        Mark as essential infrastructure
+                    </label>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btnCancelAllowlist">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Asset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
