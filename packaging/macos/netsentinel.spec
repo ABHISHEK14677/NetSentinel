@@ -1,0 +1,61 @@
+# -*- mode: python ; coding: utf-8 -*-
+"""
+PyInstaller specification for macOS NetSentinel CLI binary.
+Must be built on a macOS runner (Apple Silicon arm64 or Intel x86_64):
+    pyinstaller --clean --noconfirm packaging/macos/netsentinel.spec
+"""
+
+import os
+from PyInstaller.utils.hooks import collect_submodules
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, "..", ".."))
+
+datas = [
+    (os.path.join(ROOT, "web", "templates"), os.path.join("web", "templates")),
+    (os.path.join(ROOT, "web", "static"), os.path.join("web", "static")),
+    (os.path.join(ROOT, ".env.example"), "."),
+]
+
+hiddenimports = (
+    collect_submodules("netsentinel")
+    + [
+        "uvicorn.logging",
+        "uvicorn.loops.auto",
+        "uvicorn.protocols.http.auto",
+        "uvicorn.protocols.websockets.auto",
+        "uvicorn.lifespan.on",
+        "sqlalchemy.sql.default_comparator",
+        "sklearn.ensemble._iforest",
+        "sklearn.utils._typedefs",
+        "sklearn.neighbors._partition_nodes",
+    ]
+)
+
+a = Analysis(
+    [os.path.join(ROOT, "netsentinel", "cli", "main.py")],
+    pathex=[ROOT],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=["pytest", "_pytest", "tkinter"],
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.datas,
+    [],
+    name="netsentinel",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=True,
+)

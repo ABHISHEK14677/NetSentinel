@@ -1,0 +1,13 @@
+Package: netsentinel
+Version: 14.0.0
+Section: net
+Priority: optional
+Architecture: amd64
+Maintainer: NetSentinel Contributors <maintainers@netsentinel.local>
+Depends: python3 (>= 3.10), python3-venv, python3-pip, adduser
+Recommends: nftables, systemd
+Description: Cross-platform Network Intrusion Detection and Prevention System
+ NetSentinel provides multi-factor threat detection, ML anomaly scoring,
+ policy-controlled response modes, a FastAPI operations dashboard,
+ HMAC-SHA256 tamper-evident audit logging, and scoped nftables enforcement.
+Homepage: https://github.com/abhi/NetSentinel

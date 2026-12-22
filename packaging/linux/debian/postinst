@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Create least-privilege system account if it does not exist
+if ! getent group netsentinel >/dev/null 2>&1; then
+  addgroup --system netsentinel >/dev/null
+fi
+if ! getent passwd netsentinel >/dev/null 2>&1; then
+  adduser --system --ingroup netsentinel --home /var/lib/netsentinel \
+    --no-create-home --shell /usr/sbin/nologin netsentinel >/dev/null
+fi
+
+install -d -m 0750 -o netsentinel -g netsentinel /var/lib/netsentinel
+install -d -m 0750 -o netsentinel -g netsentinel /var/lib/netsentinel/evidence
+install -d -m 0750 -o netsentinel -g netsentinel /var/lib/netsentinel/updates
+install -d -m 0750 -o netsentinel -g netsentinel /var/log/netsentinel
+install -d -m 0750 -o root -g netsentinel /etc/netsentinel
+
+# Set up isolated Python virtual environment for NetSentinel if not already present
+if [[ ! -d /opt/netsentinel/.venv ]]; then
+  python3 -m venv /opt/netsentinel/.venv
+fi
+
+if [[ -d /opt/netsentinel/wheelhouse ]] && compgen -G "/opt/netsentinel/wheelhouse/*.whl" >/dev/null; then
+  /opt/netsentinel/.venv/bin/pip install --no-index --find-links=/opt/netsentinel/wheelhouse /opt/netsentinel
+else
+  /opt/netsentinel/.venv/bin/pip install --no-deps -e /opt/netsentinel || true
+fi
+
+if ! command -v nft >/dev/null 2>&1 && [[ ! -x /usr/sbin/nft ]]; then
+  echo "NetSentinel notice: 'nft' (nftables) not found. Monitoring/API works; live Linux firewall blocking requires nftables." >&2
+fi
+
+if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+  systemctl daemon-reload || true
+fi
+
+# NOTE: Never flush or modify existing nftables rules during package installation/upgrade.
+exit 0

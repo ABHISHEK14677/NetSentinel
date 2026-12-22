@@ -24,6 +24,11 @@ def is_linux() -> bool:
     return sys.platform.startswith("linux")
 
 
+def is_macos() -> bool:
+    """Return True when running on macOS (Darwin)."""
+    return sys.platform == "darwin"
+
+
 def is_portable() -> bool:
     """Return True when running in portable mode (data stored beside executable)."""
     if os.getenv("NETSENTINEL_PORTABLE", "").lower() in ("1", "true", "yes"):
@@ -63,6 +68,22 @@ def _use_xdg_dirs() -> bool:
     return is_linux() and is_frozen()
 
 
+def _use_macos_dirs() -> bool:
+    """Return True when user-writable data should live in macOS Library directories."""
+    if os.getenv("NETSENTINEL_USE_MACOS_DIRS", "").lower() in ("1", "true", "yes"):
+        return True
+    return is_macos() and is_frozen()
+
+
+def _use_linux_system_dirs() -> bool:
+    """Return True when running under a system-wide Linux (.deb/systemd) installation."""
+    if not is_linux():
+        return False
+    if os.getenv("NETSENTINEL_SYSTEM_INSTALL", "").lower() in ("1", "true", "yes"):
+        return True
+    return False
+
+
 def get_app_config_dir() -> str:
     """Return the writable directory for persistent user configuration."""
     override = os.getenv("NETSENTINEL_CONFIG_DIR")
@@ -74,6 +95,10 @@ def get_app_config_dir() -> str:
     if _use_windows_appdata():
         appdata = os.getenv("APPDATA") or os.path.expanduser("~")
         return os.path.join(appdata, "NetSentinel")
+    if _use_macos_dirs():
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support", "NetSentinel", "config")
+    if _use_linux_system_dirs():
+        return "/etc/netsentinel"
     if _use_xdg_dirs():
         xdg_cfg = os.getenv("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
         return os.path.join(xdg_cfg, "netsentinel")
@@ -91,6 +116,10 @@ def get_app_data_dir() -> str:
     if _use_windows_appdata():
         local_appdata = os.getenv("LOCALAPPDATA") or os.path.expanduser("~")
         return os.path.join(local_appdata, "NetSentinel", "data")
+    if _use_macos_dirs():
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support", "NetSentinel", "data")
+    if _use_linux_system_dirs():
+        return "/var/lib/netsentinel"
     if _use_xdg_dirs():
         xdg_data = os.getenv("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
         return os.path.join(xdg_data, "netsentinel")
@@ -108,6 +137,10 @@ def get_evidence_dir() -> str:
     if _use_windows_appdata():
         local_appdata = os.getenv("LOCALAPPDATA") or os.path.expanduser("~")
         return os.path.join(local_appdata, "NetSentinel", "evidence")
+    if _use_macos_dirs():
+        return os.path.join(os.path.expanduser("~"), "Library", "Application Support", "NetSentinel", "evidence")
+    if _use_linux_system_dirs():
+        return "/var/lib/netsentinel/evidence"
     if _use_xdg_dirs():
         xdg_data = os.getenv("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
         return os.path.join(xdg_data, "netsentinel", "evidence")
@@ -125,6 +158,10 @@ def get_logs_dir() -> str:
     if _use_windows_appdata():
         local_appdata = os.getenv("LOCALAPPDATA") or os.path.expanduser("~")
         return os.path.join(local_appdata, "NetSentinel", "logs")
+    if _use_macos_dirs():
+        return os.path.join(os.path.expanduser("~"), "Library", "Logs", "NetSentinel")
+    if _use_linux_system_dirs():
+        return "/var/log/netsentinel"
     if _use_xdg_dirs():
         xdg_state = os.getenv("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
         return os.path.join(xdg_state, "netsentinel", "logs")
@@ -142,6 +179,10 @@ def get_updates_dir() -> str:
     if _use_windows_appdata():
         local_appdata = os.getenv("LOCALAPPDATA") or os.path.expanduser("~")
         return os.path.join(local_appdata, "NetSentinel", "updates")
+    if _use_macos_dirs():
+        return os.path.join(os.path.expanduser("~"), "Library", "Caches", "NetSentinel", "updates")
+    if _use_linux_system_dirs():
+        return "/var/lib/netsentinel/updates"
     if _use_xdg_dirs():
         xdg_cache = os.getenv("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
         return os.path.join(xdg_cache, "netsentinel", "updates")

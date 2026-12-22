@@ -1,0 +1,25 @@
+[Unit]
+Description=NetSentinel NIDS/NIPS Engine & Web Console
+After=network-online.target nftables.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=netsentinel
+Group=netsentinel
+WorkingDirectory=/opt/netsentinel
+Environment=NETSENTINEL_SYSTEM_INSTALL=1
+EnvironmentFile=-/etc/netsentinel/netsentinel.env
+ExecStart=/usr/bin/netsentinel serve --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+
+# Least-privilege capabilities for nftables enforcement and packet capture
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/netsentinel /var/log/netsentinel /etc/netsentinel
+
+[Install]
+WantedBy=multi-user.target

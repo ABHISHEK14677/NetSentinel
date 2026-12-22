@@ -189,6 +189,56 @@ class RollbackManager:
             if close_db:
                 db.close()
 
+    def rollback_target(
+        self,
+        target: str,
+        operator: str = "ADMIN",
+        reason: str = "Manual target rollback",
+    ) -> Dict[str, Any]:
+        """Roll back all active response actions and firewall blocks for a target."""
+        db = SessionLocal()
+        results: List[Dict[str, Any]] = []
+        try:
+            active_actions = (
+                db.query(ResponseActionModel)
+                .filter(
+                    ResponseActionModel.target == target,
+                    ResponseActionModel.is_active == True,
+                    ResponseActionModel.is_rolled_back == False,
+                )
+                .all()
+            )
+            for act in active_actions:
+                results.append(
+                    self.rollback_action(
+                        act.action_uuid,
+                        reason=reason,
+                        operator=operator,
+                        db=db,
+                    )
+                )
+
+            blocked = db.query(BlockedTargetModel).filter_by(target=target, is_active=True).first()
+            if blocked:
+                blocked.is_active = False
+                blocked.unblocked_at = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+                blocked.unblocked_by = operator
+                db.commit()
+
+            return {
+                "success": True,
+                "target": target,
+                "rolled_back_actions": len(results),
+                "results": results,
+                "message": (
+                    f"Rolled back {len(results)} active action(s) for {target}."
+                    if results
+                    else f"No active database blocks found for {target}."
+                ),
+            }
+        finally:
+            db.close()
+
     def emergency_stop(self, operator: str = "ADMIN") -> Dict[str, Any]:
         """
         EMERGENCY STOP (Section 14.5, 14.11, 14.15 #13):

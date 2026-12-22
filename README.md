@@ -1,170 +1,198 @@
 # NetSentinel
 
-**NetSentinel** is a cross-platform, policy-controlled Network Intrusion Detection and Prevention System (NIDS/NIPS) with one shared Python backend, detection/ML engine, FastAPI web dashboard, and terminal CLI, paired with OS-specific firewall adapters for **Linux (`nftables`)** and **Windows (`Windows Defender Firewall`)**.
+**NetSentinel** is a cross-platform, policy-controlled Network Intrusion Detection and Prevention System (NIDS/NIPS) with one shared Python core (`netsentinel/`), one FastAPI web operations dashboard, and one unified terminal CLI (`netsentinel`) supporting **Windows**, **Linux**, and **macOS**.
 
 ---
 
 ## 1. Overview & Value Proposition
 
-Rather than maintaining separate codebases for Linux, Windows, and CLI usage, NetSentinel keeps **one shared core (`netsentinel/`)** for threat detection, correlation, risk scoring, policy enforcement, audit logging, and API/dashboard delivery, while isolating OS-specific firewall enforcement behind a typed `FirewallAdapter` interface (`netsentinel/firewall/`).
+NetSentinel eliminates duplicate per-OS codebases by keeping threat detection, correlation, ML anomaly scoring, policy enforcement, SQLite/PostgreSQL persistence, and HMAC-SHA256 audit logging in one shared core (`netsentinel/`), while isolating OS-specific firewall operations behind a typed `FirewallAdapter` interface (`netsentinel/firewall/`).
 
-## 2. Features & Architecture
+## 2. Architecture
 
-- **Multi-Factor Detection & Correlation**: Port scans, brute-force attempts, DoS rate anomalies, suspicious DNS, malware C2, data exfiltration, threat intelligence matching, and Isolation Forest ML anomaly detection.
-- **Calibrated Risk Scoring**: 0–100 scoring across Informational, Low, Medium, High, and Critical bands with AI-anomaly safeguards.
-- **Four Protection Modes**: `MONITOR_ONLY`, `ASSISTED_PROTECTION`, `AUTOMATIC_TEMPORARY`, and `STRICT_PREVENTION`.
-- **Cross-Platform Firewall Enforcement**: Dedicated `inet netsentinel` table on Linux (`nftables`) and scoped `NetSentinel Managed Rules` on Windows (`NetSecurity`), with post-enforcement verification, mandatory expiry, rollback, and emergency stop.
-- **Tamper-Evident Audit Ledger**: HMAC-SHA256 hash-chained audit trail verifiable from the CLI and API.
-- **Observability**: FastAPI REST API, web operations dashboard, `/metrics` Prometheus exposition, and system health diagnostics.
+```mermaid
+flowchart TD
+    CLI["Cross-Platform CLI (netsentinel/cli/main.py)"] --> Core
+    Web["FastAPI Server & Web Dashboard (netsentinel/main.py, web/)"] --> Core
+    Sensors["External Sensors (ESP32, Raspberry Pi, ADB, PC Host)"] --> Core
+
+    subgraph Core["Shared Core (netsentinel/)"]
+        Engine["Threat Detector, Correlator, ML & Risk Scorer"]
+        Policy["Protection Policy Engine (Modes A-D, Allowlists, Approvals, Rollback)"]
+        Audit["SQLite/PostgreSQL DB & HMAC-SHA256 Audit Ledger"]
+        Engine --> Policy --> Audit
+    end
+
+    Policy --> Factory["FirewallAdapter Factory"]
+    Factory --> Win["WindowsDefenderAdapter (NetSecurity)"]
+    Factory --> Lin["LinuxNftablesAdapter (inet netsentinel)"]
+    Factory --> Mac["MacOSFirewallAdapter (pfctl inspection / scoped anchor)"]
+    Factory --> Sim["SimulatorFirewallAdapter (dev & tests)"]
+```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architectural details.
 
-## 3. Support Matrix
+## 3. Supported Operating Systems & Release Artifacts
 
-| Component | Windows 10/11 | Linux / Kali Linux | Terminal CLI |
+| Platform | Target Environments | Distribution Artifact | Firewall Adapter |
 |---|---|---|---|
-| Detection, ML & Risk Scoring | Shared (`netsentinel/`) | Shared (`netsentinel/`) | Shared (`netsentinel/`) |
-| Policy Engine, DB & Audit Ledger | Shared (`netsentinel/`) | Shared (`netsentinel/`) | Shared (`netsentinel/`) |
-| FastAPI Server & Web Dashboard | Shared (`netsentinel.main`) | Shared (`netsentinel.main`) | `netsentinel serve` |
-| Firewall Adapter | `WindowsDefenderAdapter` (`NetSecurity`) | `LinuxNftablesAdapter` (`nftables`) | Uses host OS adapter |
-| Installer & Lifecycle Scripts | `platforms/windows/*.ps1` | `platforms/linux/*.sh` + `systemd` | `netsentinel` console script |
+| **Windows** | Windows 10 / 11 (x64) | `NetSentinel-Setup.exe`, `NetSentinel.exe` | `WindowsDefenderAdapter` (`NetSecurity`) |
+| **Linux** | Debian, Ubuntu, Kali Linux (`amd64`) | `netsentinel_<version>_amd64.deb` | `LinuxNftablesAdapter` (`nftables`) |
+| **macOS** | macOS (`arm64` / `x86_64`) | `netsentinel-<version>-macos-<arch>.tar.gz` / `pip` | `MacOSFirewallAdapter` (`pfctl` inspection / opt-in anchor) |
+| **Dev / CI** | Cross-platform | Source / `pip install -e .` | `SimulatorFirewallAdapter` |
 
-## 4. Prerequisites
+Detailed platform guides: [docs/WINDOWS.md](docs/WINDOWS.md) | [docs/LINUX.md](docs/LINUX.md) | [docs/MACOS.md](docs/MACOS.md) | [docs/CLI.md](docs/CLI.md)
 
-- **Python**: 3.10+
-- **Windows**: Windows 10/11 x64, PowerShell with `NetSecurity` module (Administrator privileges for live firewall rules)
-- **Linux / Kali**: `nftables` (`nft`) installed (root or `CAP_NET_ADMIN` for live firewall rules)
+## 4. Windows `.exe` Installation
 
-## 5. Installation
+Build on a Windows runner with PyInstaller and Inno Setup:
 
-### Linux / Kali Linux
-```bash
-./platforms/linux/install.sh
-```
-See [docs/LINUX.md](docs/LINUX.md) for systemd setup and Linux details.
-
-### Windows (PowerShell)
 ```powershell
-.\platforms\windows\install.ps1
+.\scripts\build_windows.ps1
 ```
-See [docs/WINDOWS.md](docs/WINDOWS.md) for Windows elevation and Npcap details.
 
-## 6. Virtual Environment Setup
+- **Installer:** Run `NetSentinel-Setup.exe` (installs `NetSentinel.exe` into `%LOCALAPPDATA%\Programs\NetSentinel`, adds Start Menu shortcuts, optionally adds to user `PATH`, and preserves `%APPDATA%\NetSentinel` / `%LOCALAPPDATA%\NetSentinel` across upgrades and uninstalls).
+- **Portable:** Run `NetSentinel.exe --help` directly without installing Python.
+- **Privileges:** Normal-user read-only CLI commands work without elevation; live Windows Defender Firewall rule changes require Administrator privileges.
 
-### Linux
+## 5. Linux `.deb` Installation
+
+Build on Debian/Ubuntu/Kali:
+
+```bash
+bash scripts/build_deb.sh
+```
+
+Install the generated package (`dist/netsentinel_14.0.0_amd64.deb`):
+
+```bash
+sudo apt install ./dist/netsentinel_14.0.0_amd64.deb
+```
+
+Package layout:
+- CLI entry point: `/usr/bin/netsentinel`
+- Configuration (preserved on upgrade/remove): `/etc/netsentinel/netsentinel.env`
+- Persistent data: `/var/lib/netsentinel/`
+- Logs: `/var/log/netsentinel/`
+- Systemd unit (least-privilege `netsentinel` user with `CAP_NET_ADMIN` / `CAP_NET_RAW`): `/lib/systemd/system/netsentinel.service`
+
+Package install/upgrade/removal **never** flushes or alters unrelated `nftables` rules.
+
+## 6. Terminal Installation (Windows, Linux, macOS)
+
+### Linux / Kali / Ubuntu / Debian
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-### Windows PowerShell
+### Windows (PowerShell)
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 ```
 
-## 7. Configuration & Environment Variables
+### macOS
+```bash
+./platforms/macos/install.sh
+```
 
-Copy `.env.example` to `.env` and update secrets before production deployment. See [examples/sample_config.yaml](examples/sample_config.yaml) for reference defaults.
+## 7. CLI Command Reference
+
+All commands support `--help` and `--json` for machine-readable output, and `--api-url` / `--api-key` for remote server control:
+
+- `netsentinel --help` — Show CLI help
+- `netsentinel version` — Show version, OS, arch, and firewall backend
+- `netsentinel doctor` — Run diagnostics (OS, Python, DB, audit chain, firewall capabilities)
+- `netsentinel status` — Show protection mode, firewall state, and operational counts
+- `netsentinel health` — Check system resource health and firewall adapter status
+- `netsentinel serve --host 0.0.0.0 --port 8000` — Start FastAPI server & web dashboard
+- `netsentinel threats list` — List recent threat events
+- `netsentinel threats ingest --source-ip 203.0.113.45 --category PORT_SCAN` — Ingest a threat event
+- `netsentinel mode show` — Show current protection mode
+- `netsentinel mode set <MODE>` — Change protection mode (audited)
+- `netsentinel blocks list` — List active database blocks and managed firewall rules
+- `netsentinel blocks inspect <TARGET>` — Verify live firewall rule state for a target
+- `netsentinel blocks rollback <TARGET>` — Roll back active block(s)
+- `netsentinel approvals list` — List pending Mode B operator approvals
+- `netsentinel audit verify` — Verify HMAC-SHA256 audit log chain integrity
+
+## 8. First-Run Configuration
+
+Copy `.env.example` to `.env` (or edit `/etc/netsentinel/netsentinel.env` for `.deb` installs). See [examples/sample_config.yaml](examples/sample_config.yaml).
 
 Key variables:
 - `NETSENTINEL_STRICT_AUTH` (`false` in dev, `true` in production)
 - `NETSENTINEL_ADMIN_USER` / `NETSENTINEL_ADMIN_PASSWORD`
 - `JWT_SECRET` / `NETSENTINEL_AUDIT_SECRET`
 - `NETSENTINEL_DATABASE_URL` (optional PostgreSQL URL; defaults to SQLite WAL)
-- `NETSENTINEL_FIREWALL_BACKEND` (`auto` | `linux` | `windows` | `simulator`)
+- `NETSENTINEL_FIREWALL_BACKEND` (`auto` | `linux` | `windows` | `macos` | `simulator`)
 - `NETSENTINEL_FIREWALL_FAIL_CLOSED` (`false` | `true`)
-- `NETSENTINEL_CAPTURE_ENABLED` (`false` | `true`)
 
-## 8. Windows Quick Start
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-netsentinel --help
-netsentinel status
-netsentinel serve
-```
-
-## 9. Linux Quick Start
+## 9. Dashboard and API Startup
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e .
-netsentinel --help
-netsentinel status
-netsentinel serve
+netsentinel serve --host 127.0.0.1 --port 8000
 ```
 
-## 10. Terminal / CLI Quick Start
+Open `http://127.0.0.1:8000` in a browser. Prometheus metrics are exposed at `/metrics` and health status at `/health`.
+
+## 10. Protection Modes & Security Policies
+
+1. `MONITOR_ONLY` (Mode A — Safe Default): Logs threats without modifying firewall rules.
+2. `ASSISTED_PROTECTION` (Mode B): Queues high-risk actions for explicit operator approval.
+3. `AUTOMATIC_TEMPORARY` (Mode C): Applies time-bounded blocks with automatic expiry and rollback.
+4. `STRICT_PREVENTION` (Mode D): Immediate enforcement for critical threats.
+
+All modes enforce allowlists, protected management networks, duplicate rule checks, expiry, manual rollback, emergency stop, and post-action firewall verification.
+
+## 11. Threat Ingestion & External Sensor Integrations
+
+NetSentinel accepts events from built-in packet capture (`scapy`), the REST API (`/api/threats/ingest`), the CLI (`netsentinel threats ingest`), and auxiliary integrations under `netsentinel/integrations/` (`esp32`, `raspberry_pi`, `android_adb`, `pc_host`).
+
+## 12. Firewall Adapter Capabilities
+
+- **Linux (`LinuxNftablesAdapter`):** Dedicated `inet netsentinel` table with timed sets; never flushes unrelated tables.
+- **Windows (`WindowsDefenderAdapter`):** Scoped `NetSentinel_IN_*` / `NetSentinel_OUT_*` rules under `NetSentinel Managed Rules`; never disables Defender globally.
+- **macOS (`MacOSFirewallAdapter`):** Inspects `pfctl` and `ApplicationFirewall`; live enforcement requires root + `NETSENTINEL_MACOS_PF_ENABLE=1` with a `netsentinel` pf anchor; fails closed otherwise.
+- **Simulator (`SimulatorFirewallAdapter`):** Deterministic in-memory adapter for development and CI; always marks `simulated=True`.
+
+## 13. Testing & Verification
 
 ```bash
-netsentinel version
-netsentinel status
-netsentinel doctor
-netsentinel mode show
-netsentinel threats list
-netsentinel blocks list
-netsentinel audit verify
+NETSENTINEL_FIREWALL_BACKEND=simulator pytest -v
 ```
 
-Full CLI reference: [docs/CLI.md](docs/CLI.md).
+## 14. Security Model & Privilege Requirements
 
-## 11. Web Dashboard & API Usage
+- Read-only CLI commands (`version`, `status`, `doctor`, `threats list`, `audit verify`) do **not** require root/Administrator.
+- Live firewall enforcement requires `CAP_NET_ADMIN` / `root` on Linux, Administrator on Windows, or `root` + `NETSENTINEL_MACOS_PF_ENABLE=1` on macOS.
+- No secrets, API keys, or signing keys are embedded in source code or release artifacts.
 
-Start the server with `netsentinel serve` (default `http://127.0.0.1:8000`).
-- Web Console: `http://127.0.0.1:8000/` (Login at `/login`)
-- OpenAPI Docs: `http://127.0.0.1:8000/docs`
-- Prometheus Metrics: `http://127.0.0.1:8000/metrics`
+See [docs/SECURITY.md](docs/SECURITY.md).
 
-## 12. Protection Modes
+## 15. Troubleshooting
 
-1. `MONITOR_ONLY` (Default): Observes and scores threats; never modifies firewall rules.
-2. `ASSISTED_PROTECTION`: Generates rule previews and queues operator approvals.
-3. `AUTOMATIC_TEMPORARY`: Applies scoped temporary blocks with mandatory expiry and automatic rollback.
-4. `STRICT_PREVENTION`: Enforces immediate boundary blocks for high/critical threats while preserving allowlists.
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) or run `netsentinel doctor` to inspect OS, Python, database, audit chain, and firewall adapter health.
 
-## 13. Threat Ingestion & Integrations
+## 16. Known Limitations & Supported Versions
 
-- API ingestion (`POST /api/threats/ingest`, batch ingestion, and `scripts/simulate_traffic.py`)
-- Hardware & gateway integrations in `netsentinel/integrations/`: ESP32 auxiliary controller, Raspberry Pi gateway manager, Android ADB tester, and PC host protector.
+- Requires Python 3.10+.
+- Linux `.deb` targets `amd64` Debian/Ubuntu/Kali distributions.
+- Windows `.exe` / `.iss` and macOS native binaries must be built on native Windows and macOS runners respectively (see `.github/workflows/build-release.yml`).
+- Code signing and macOS notarization are only active when signing credentials are supplied in CI.
 
-## 14. Firewall Safety, Allowlists, Expiry & Rollback
-
-- NetSentinel never flushes system-wide firewall rules or disables Windows Defender Firewall.
-- Protected IPs/subnets (`127.0.0.0/8`, `::1/128`) and management ports (`22`, `53`, `67`, `68`, `8000`) are allowlisted.
-- Temporary blocks expire automatically via the background worker (`netsentinel/main.py`) and can be manually rolled back (`netsentinel blocks rollback <TARGET>`).
-
-## 15. Testing & Verification
-
-```bash
-pytest tests/
-# Or via runner:
-python3 scripts/test_runner.py
-```
-
-## 16. Security Model & Privilege Requirements
-
-Read-only CLI commands (`status`, `doctor`, `audit verify`, `blocks list`) run without root/Administrator privileges. Live firewall enforcement requires root/`CAP_NET_ADMIN` on Linux or Administrator elevation on Windows. See [docs/SECURITY.md](docs/SECURITY.md).
-
-## 17. Known Limitations
-
-- Live packet capture requires `scapy` (`pip install -e ".[capture]"`) and `NETSENTINEL_CAPTURE_ENABLED=true` (plus Npcap on Windows).
-- Windows Defender Firewall does not natively support nftables-style kernel packet rate-limiting sets; `RATE_LIMIT` maps to timed connection blocks.
-- When running unprivileged with `NETSENTINEL_FIREWALL_FAIL_CLOSED=false` (default), firewall adapters report `simulated=true` instead of modifying kernel state.
-
-## 18. Troubleshooting
-
-See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
-
-## 19. Development & Contribution
+## 17. Development & Contribution Guide
 
 ```bash
 pip install -e ".[dev]"
-pytest tests/
 ruff check netsentinel cli tests
+mypy netsentinel/firewall netsentinel/config netsentinel/cli
+pytest -v
 ```
+
+## 18. Release Downloads & Checksums
+
+Release builds and SHA-256 checksums are produced by `.github/workflows/build-release.yml` on tagged releases (`v*`). Local Linux `.deb` builds output `dist/netsentinel_<version>_amd64.deb` and `dist/netsentinel_<version>_amd64.deb.sha256`.

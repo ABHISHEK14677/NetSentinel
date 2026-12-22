@@ -10,9 +10,10 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from netsentinel.config.app_paths import is_windows
+from netsentinel.config.app_paths import is_macos, is_windows
 from netsentinel.firewall.base import FirewallAdapter
 from netsentinel.firewall.linux import LinuxNftablesAdapter
+from netsentinel.firewall.macos import MacOSFirewallAdapter
 from netsentinel.firewall.simulator import SimulatorFirewallAdapter
 from netsentinel.firewall.windows import WindowsDefenderAdapter
 
@@ -37,11 +38,15 @@ def get_firewall_adapter(
         return SimulatorFirewallAdapter()
     if backend in ("win", "windows", "windows-defender"):
         return WindowsDefenderAdapter(simulate_if_unprivileged=simulate_if_unprivileged)
+    if backend in ("mac", "macos", "darwin", "pf", "macos-pf"):
+        return MacOSFirewallAdapter()
     if backend in ("linux", "nft", "nftables", "linux-nftables"):
         return LinuxNftablesAdapter(simulate_if_unprivileged=simulate_if_unprivileged)
 
     if is_windows():
         return WindowsDefenderAdapter(simulate_if_unprivileged=simulate_if_unprivileged)
+    if is_macos():
+        return MacOSFirewallAdapter()
     return LinuxNftablesAdapter(simulate_if_unprivileged=simulate_if_unprivileged)
 
 
@@ -52,4 +57,6 @@ def get_firewall_backend_name() -> str:
     """Return human-readable name of the active OS firewall backend."""
     if is_windows():
         return "Windows Defender Firewall (NetSecurity)"
+    if is_macos():
+        return "macOS Packet Filter / Application Firewall (pfctl)"
     return "Linux Kernel (nftables)"

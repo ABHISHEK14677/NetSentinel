@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-}" in
+  remove)
+    # Preserve /etc/netsentinel, /var/lib/netsentinel, and /var/log/netsentinel on remove
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      systemctl daemon-reload || true
+    fi
+    ;;
+  purge)
+    rm -rf /opt/netsentinel/.venv
+    rm -rf /etc/netsentinel /var/lib/netsentinel /var/log/netsentinel
+    if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+      systemctl daemon-reload || true
+    fi
+    ;;
+esac
+
+# NOTE: Never flush or modify unrelated firewall rules.
+exit 0
