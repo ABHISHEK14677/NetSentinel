@@ -87,3 +87,74 @@ jobs:
           path: |
             dist/netsentinel-*-macos-*.tar.gz
             dist/netsentinel-*-macos-*.tar.gz.sha256
+
+  publish-release:
+    name: Generate manifest.json & Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux-deb, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate manifest.json
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+
+          tag = os.environ["TAG_NAME"]
+          version = tag.lstrip("vV")
+          repo = os.environ["REPO"]
+          base_url = f"https://github.com/{repo}/releases/download/{tag}"
+
+          def read_sha(pattern):
+              matches = sorted(glob.glob(f"release-artifacts/{pattern}"))
+              if not matches:
+                  return None, None
+              sha_file = matches[0]
+              artifact_name = os.path.basename(sha_file).removesuffix(".sha256")
+              with open(sha_file, "r", encoding="utf-8") as fh:
+                  digest = fh.read().strip().split()[0].lower()
+              return artifact_name, digest
+
+          artifacts = {}
+          for key, pat in [
+              ("windows", "NetSentinel-Setup.exe.sha256"),
+              ("linux_deb", "netsentinel_*_amd64.deb.sha256"),
+              ("macos_arm64", "netsentinel-*-macos-arm64.tar.gz.sha256"),
+              ("macos_x86_64", "netsentinel-*-macos-x86_64.tar.gz.sha256"),
+          ]:
+              name, digest = read_sha(pat)
+              if name and digest:
+                  artifacts[key] = {
+                      "download_url": f"{base_url}/{name}",
+                      "sha256": digest,
+                  }
+
+          primary = artifacts.get("windows") or artifacts.get("linux_deb") or {}
+          manifest = {
+              "version": version,
+              "tag": tag,
+              "download_url": primary.get("download_url", ""),
+              "sha256": primary.get("sha256", ""),
+              "release_notes": f"NetSentinel {tag} automated release.",
+              "artifacts": artifacts,
+          }
+          with open("release-artifacts/manifest.json", "w", encoding="utf-8") as fh:
+              json.dump(manifest, fh, indent=2)
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*
+          generate_release_notes: true

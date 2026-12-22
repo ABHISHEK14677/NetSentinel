@@ -707,5 +707,68 @@ def doctor(as_json: bool) -> None:
         sys.exit(2)
 
 
+# ── Update Commands (GitHub Releases) ─────────────────────────────────────────
+
+
+@cli.group()
+def update() -> None:
+    """Check for or stage NetSentinel updates from GitHub Releases."""
+
+
+@update.command("check")
+@click.option("--manifest-url", default=None, help="Override update manifest URL.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def update_check(manifest_url: Optional[str], as_json: bool) -> None:
+    """Check GitHub Releases for a newer NetSentinel version."""
+    from netsentinel.desktop.updater import check_for_updates
+
+    result = check_for_updates(manifest_url=manifest_url)
+    if as_json:
+        _emit_json(result)
+        return
+    if not result.get("checked"):
+        console.print(f"[yellow]Update check skipped/failed:[/yellow] {result.get('error') or result.get('message')}")
+        return
+    if result.get("update_available"):
+        console.print(
+            f"[green]Update available:[/green] v{result['latest_version']} "
+            f"(current: v{result['current_version']})\n"
+            f"Download: {result.get('download_url')}"
+        )
+    else:
+        console.print(f"[cyan]NetSentinel is up to date[/cyan] (v{result['current_version']}).")
+
+
+@update.command("stage")
+@click.option("--manifest-url", default=None, help="Override update manifest URL.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def update_stage(manifest_url: Optional[str], as_json: bool) -> None:
+    """Download and SHA-256 verify the latest release artifact."""
+    from netsentinel.desktop.updater import check_for_updates, download_and_stage_update
+
+    info = check_for_updates(manifest_url=manifest_url)
+    if not info.get("checked") or not info.get("update_available"):
+        if as_json:
+            _emit_json({"staged": False, "check": info})
+        else:
+            console.print("No newer update available to stage.")
+        return
+
+    dl_url = info.get("download_url", "")
+    sha = info.get("sha256", "")
+    if not dl_url or not sha:
+        raise click.ClickException("Release manifest is missing download_url or sha256 for this platform.")
+
+    staged = download_and_stage_update(dl_url, sha)
+    payload = {"check": info, "stage": staged}
+    if as_json:
+        _emit_json(payload)
+        return
+    if staged.get("success"):
+        console.print(f"[green]Verified & staged update:[/green] {staged['staged_path']}")
+    else:
+        raise click.ClickException(staged.get("error", "Failed to stage update."))
+
+
 if __name__ == "__main__":
     cli()

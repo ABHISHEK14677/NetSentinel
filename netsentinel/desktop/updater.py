@@ -83,13 +83,31 @@ def check_for_updates(
             payload = json.loads(resp.read().decode("utf-8"))
         latest = str(payload.get("version", cur)).strip()
         available = is_newer_version(latest, cur)
+
+        # Select platform-specific artifact if `artifacts` map is present
+        import platform as _plat
+        import sys as _sys
+
+        artifacts = payload.get("artifacts") or {}
+        if _sys.platform == "win32":
+            plat_key = "windows"
+        elif _sys.platform == "darwin":
+            plat_key = f"macos_{_plat.machine().lower()}"
+        else:
+            plat_key = "linux_deb"
+
+        plat_info = artifacts.get(plat_key) or {}
+        download_url = plat_info.get("download_url") or payload.get("download_url", "")
+        sha256 = plat_info.get("sha256") or payload.get("sha256", "")
+
         return {
             "checked": True,
             "update_available": available,
             "current_version": cur,
             "latest_version": latest,
-            "download_url": payload.get("download_url", ""),
-            "sha256": payload.get("sha256", ""),
+            "platform_key": plat_key,
+            "download_url": download_url,
+            "sha256": sha256,
             "release_notes": payload.get("release_notes", ""),
         }
     except Exception as exc:

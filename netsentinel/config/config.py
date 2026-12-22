@@ -202,11 +202,16 @@ class Settings(BaseModel):
         get_app_data_dir(), "arp_associations.json"
     )
 
-    # ── Windows Desktop & Auto-Update ───────────────────────────────────────
+    # ── Cross-Platform Auto-Update (GitHub Releases) ────────────────────────
     auto_check_updates: bool = _USER_CFG.get("auto_check_updates", True)
     update_manifest_url: str = os.getenv(
         "NETSENTINEL_UPDATE_URL",
-        str(_USER_CFG.get("update_manifest_url", ""))
+        str(
+            _USER_CFG.get(
+                "update_manifest_url",
+                "https://github.com/ABHISHEK14677/NetSentinel/releases/latest/download/manifest.json",
+            )
+        ),
     )
 
 # Global settings instance
