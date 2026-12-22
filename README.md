@@ -45,15 +45,20 @@ Detailed platform guides: [docs/WINDOWS.md](docs/WINDOWS.md) | [docs/LINUX.md](d
 
 ## 4. Windows `.exe` Installation
 
-**One-command build & run (Windows PowerShell):**
+**One-command clone, build, install & launch (Windows PowerShell):**
 
 ```powershell
-git clone https://github.com/ABHISHEK14677/NetSentinel.git; cd NetSentinel; .\scripts\build_windows.ps1; .\dist\NetSentinel.exe ui
+git clone https://github.com/ABHISHEK14677/NetSentinel.git; cd NetSentinel; .\scripts\build_windows.ps1; if (Test-Path .\dist\NetSentinel-Setup.exe) { Start-Process .\dist\NetSentinel-Setup.exe -Wait }; .\dist\NetSentinel.exe doctor; .\dist\NetSentinel.exe ui
 ```
 
-- **Installer:** Run `NetSentinel-Setup.exe` (installs `NetSentinel.exe` into `%LOCALAPPDATA%\Programs\NetSentinel`, adds Start Menu shortcuts, optionally adds to user `PATH`, and preserves `%APPDATA%\NetSentinel` / `%LOCALAPPDATA%\NetSentinel` across upgrades and uninstalls).
-- **Portable:** Run `NetSentinel.exe --help` directly without installing Python.
-- **Privileges:** Normal-user read-only CLI commands work without elevation; live Windows Defender Firewall rule changes require Administrator privileges.
+Package layout:
+- **Installer (`NetSentinel-Setup.exe`):** Installs `NetSentinel.exe` into `%LOCALAPPDATA%\Programs\NetSentinel`, adds Start Menu & optional Desktop shortcuts (`NetSentinel UI`, `NetSentinel Server`, `NetSentinel CLI`, `NetSentinel Doctor Diagnostics`), and optionally adds `NetSentinel.exe` to user `PATH`.
+- **Portable (`NetSentinel.exe`):** Standalone executable that runs without a manually installed Python runtime (`NetSentinel.exe --help`, `NetSentinel.exe ui`, `NetSentinel.exe serve`).
+- **Configuration (preserved on upgrade/uninstall):** `%APPDATA%\NetSentinel\`
+- **Persistent data, evidence & logs (preserved on upgrade/uninstall):** `%LOCALAPPDATA%\NetSentinel\`
+- **Privileges:** Normal-user read-only CLI commands and UI launch work without elevation; live Windows Defender Firewall rule changes (`NetSentinel Managed Rules`) require Administrator privileges.
+
+Installer/uninstaller **never** disables Windows Defender globally or removes unrelated firewall rules.
 
 ## 5. Linux `.deb` Installation
 
