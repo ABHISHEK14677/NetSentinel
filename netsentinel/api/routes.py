@@ -1010,6 +1010,7 @@ def clear_history_and_logs(
         actions_deleted = db.query(ResponseActionModel).delete()
         blocks_deleted = db.query(BlockedTargetModel).filter_by(is_active=False).delete()
         db.query(QuarantinedDeviceModel).filter_by(is_active=False).delete()
+        audit_deleted = db.query(AuditLogEntryModel).delete()
         db.commit()
     finally:
         db.close()
@@ -1042,13 +1043,14 @@ def clear_history_and_logs(
 
     audit_logger.log_event(
         event_type="HISTORY_CLEARED",
-        details=f"Operator cleared history ({actions_deleted} actions, {blocks_deleted} inactive blocks, {evidence_removed} evidence files, {logs_cleared} log files).",
+        details=f"Operator cleared history ({actions_deleted} actions, {audit_deleted} audit entries, {blocks_deleted} inactive blocks, {evidence_removed} evidence files, {logs_cleared} log files).",
         result="SUCCESS",
         operator=operator,
     )
     return {
         "success": True,
         "actions_deleted": actions_deleted,
+        "audit_entries_deleted": audit_deleted,
         "inactive_blocks_deleted": blocks_deleted,
         "evidence_files_removed": evidence_removed,
         "log_files_cleared": logs_cleared,

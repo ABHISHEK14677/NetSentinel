@@ -867,6 +867,7 @@ def settings_clear_history(operator: str, yes: bool, as_json: bool) -> None:
         actions_deleted = db.query(ResponseActionModel).delete()
         blocks_deleted = db.query(BlockedTargetModel).filter_by(is_active=False).delete()
         db.query(QuarantinedDeviceModel).filter_by(is_active=False).delete()
+        audit_deleted = db.query(AuditLogEntryModel).delete()
         db.commit()
     finally:
         db.close()
@@ -899,13 +900,14 @@ def settings_clear_history(operator: str, yes: bool, as_json: bool) -> None:
 
     audit_logger.log_event(
         event_type="HISTORY_CLEARED",
-        details=f"CLI cleared history ({actions_deleted} actions, {blocks_deleted} inactive blocks).",
+        details=f"CLI cleared history ({actions_deleted} actions, {audit_deleted} audit entries, {blocks_deleted} inactive blocks).",
         result="SUCCESS",
         operator=operator,
     )
     payload = {
         "success": True,
         "actions_deleted": actions_deleted,
+        "audit_entries_deleted": audit_deleted,
         "inactive_blocks_deleted": blocks_deleted,
         "evidence_files_removed": evidence_removed,
         "log_files_cleared": logs_cleared,
