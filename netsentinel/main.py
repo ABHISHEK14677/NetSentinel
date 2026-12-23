@@ -228,11 +228,24 @@ if settings.cors_origins:
 
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
+    from fastapi.responses import JSONResponse
+    from netsentinel.service.lan_access import is_lan_access_enabled
+
+    client_host = request.client.host if request.client else "127.0.0.1"
+    is_loopback = client_host in ("127.0.0.1", "::1", "localhost", "testclient")
+    if not is_loopback and not is_lan_access_enabled():
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "LAN access is disabled by operator. Only localhost connections are permitted."},
+        )
+
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
     if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response

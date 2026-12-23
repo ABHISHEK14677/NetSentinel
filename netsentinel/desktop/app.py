@@ -301,12 +301,52 @@ def _launch_desktop_window(url: str, logger: logging.Logger) -> None:
         pass
 
 
+def _start_detached_backend(host: str, port: int, logger: logging.Logger) -> bool:
+    """Spawn NetSentinel engine as a detached background process so it survives UI close."""
+    ensure_runtime_dirs()
+    log_path = os.path.join(get_logs_dir(), "netsentinel_background.log")
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "serve", "--host", host, "--port", str(port)]
+    else:
+        cmd = [sys.executable, "-m", "netsentinel.cli.main", "serve", "--host", host, "--port", str(port)]
+
+    popen_kwargs: dict = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": open(log_path, "a", encoding="utf-8"),
+        "stderr": subprocess.STDOUT,
+    }
+    if is_windows():
+        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200) | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+        popen_kwargs["creationflags"] = creationflags
+    else:
+        popen_kwargs["start_new_session"] = True
+
+    try:
+        subprocess.Popen(cmd, **popen_kwargs)
+    except Exception as exc:
+        logger.error("Failed to spawn detached background engine: %s", exc)
+        return False
+
+    probe_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+    probe_url = f"http://{probe_host}:{port}/metrics"
+    deadline = time.time() + 20.0
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(probe_url, timeout=1.0) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="NetSentinel Desktop Application")
     parser.add_argument("--host", default=os.getenv("NETSENTINEL_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.getenv("NETSENTINEL_PORT", "8000")))
     parser.add_argument("--portable", action="store_true", help="Store data beside executable")
     parser.add_argument("--headless", action="store_true", help="Run backend only without GUI window")
+    parser.add_argument("--connect-only", action="store_true", help="Connect to an already running engine only")
     parser.add_argument("--version", action="store_true", help="Print version and exit")
     args = parser.parse_args(argv)
 
@@ -322,6 +362,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     for warn in cfg_check["warnings"]:
         logger.warning("[CONFIG] %s", warn)
 
+    from netsentinel.service.manager import get_startup_preferences, is_local_engine_reachable
+
+    prefs = get_startup_preferences()
+
+    # 1. Connect to an already-running background engine without spawning duplicates
+    if is_local_engine_reachable(host=args.host, port=args.port):
+        connect_url = f"http://127.0.0.1:{args.port}"
+        logger.info("Connected to existing NetSentinel background engine at %s", connect_url)
+        if not args.headless:
+            _launch_desktop_window(connect_url, logger)
+        return 0
+
+    if args.connect_only or (not prefs.start_on_app_launch and not args.headless):
+        logger.info("Start on Application Launch is disabled and no background engine is running.")
+        print("NetSentinel engine is not running and 'Start on Application Launch' is disabled. Start it via 'netsentinel service start' or 'netsentinel serve'.")
+        return 0
+
     guard = SingleInstanceGuard()
     if not guard.acquire():
         logger.info("NetSentinel is already running. Opening existing instance.")
@@ -329,6 +386,21 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     port = find_available_port(preferred_port=args.port, host=args.host)
+
+    # 2. If Run in Background is enabled, spawn detached engine so it keeps running after UI closes
+    if prefs.run_in_background and not args.headless:
+        try:
+            logger.info("Starting detached NetSentinel background engine on %s:%s...", args.host, port)
+            if not _start_detached_backend(args.host, port, logger):
+                logger.error("Detached background engine failed to start within timeout.")
+                return 1
+            connect_url = f"http://127.0.0.1:{port}"
+            logger.info("Detached background engine ready at %s (will remain active after UI closes).", connect_url)
+            _launch_desktop_window(connect_url, logger)
+            return 0
+        finally:
+            guard.release()
+
     backend = BackendServerManager(host=args.host, port=port)
 
     try:

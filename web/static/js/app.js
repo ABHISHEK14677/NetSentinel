@@ -11,6 +11,7 @@ const VIEW_META = {
     lab:       { title: "Lab & Tests" },
     allowlist: { title: "Allowlist" },
     system:    { title: "System Health" },
+    "linked-devices": { title: "Linked Devices" },
     settings:  { title: "Settings" },
     esp32:     { title: "ESP32 Auxiliary" }
 };
@@ -350,7 +351,9 @@ function navigateTo(view, updateHash = true) {
     if (updateHash && window.location.hash !== `#${view}`) history.pushState(null, "", `#${view}`);
     if (view === "system") { fetchSystemHealth(); fetchEvidenceVault(); }
     else if (view === "intel") { fetchThreatIntelFeed(); }
-    else if (view === "settings") { fetchSettingsStorage(); }
+    else if (view === "settings") { fetchSettingsStorage(); fetchServiceSettings(); }
+    else if (view === "linked-devices") { fetchLanAccess(); }
+    else if (view === "overview") { fetchLanAccess(); }
 }
 
 function bindUIEvents() {
@@ -360,6 +363,11 @@ function bindUIEvents() {
         if (e.target.closest(".btn-run-all-scenarios")) { runAllLabScenarios(); return; }
         if (e.target.closest(".btn-run-tests")) { runFullTestSuite(); return; }
         if (e.target.closest("#btnClearHistoryLogs")) { clearHistoryAndLogs(); return; }
+        if (e.target.closest("#btnRefreshServiceLogs")) { refreshServiceLogs(); return; }
+        if (e.target.closest("#btnRefreshLanQr")) { fetchLanAccess(document.getElementById("lanInterfaceSelect")?.value || ""); return; }
+        if (e.target.closest("#btnCopyLanUrl") || e.target.closest("#btnOverviewCopyLanUrl")) { copyLanUrl(); return; }
+        const svcBtn = e.target.closest("[data-service-action]");
+        if (svcBtn) { runServiceAction(svcBtn.dataset.serviceAction); return; }
     });
     window.addEventListener("hashchange", () => { const h = window.location.hash.replace("#", ""); if (VIEW_META[h]) navigateTo(h, false); });
     const mobileBtn = document.getElementById("btnMobileMenu"), backdrop = document.getElementById("sidebarBackdrop");
@@ -467,7 +475,292 @@ async function fetchDashboardData() {
     await Promise.allSettled([fetchBlockedTargets(), fetchApprovals(), fetchQuarantined(), fetchDevices(), fetchRecentActions(), fetchAllowlist(), fetchAuditEntries()]);
     if (state.activeView === "system") { fetchSystemHealth(); fetchEvidenceVault(); }
     else if (state.activeView === "intel") { fetchThreatIntelFeed(); }
-    else if (state.activeView === "settings") { fetchSettingsStorage(); }
+    else if (state.activeView === "settings") { fetchSettingsStorage(); fetchServiceSettings(); }
+}
+
+function renderServiceSettings(data) {
+    if (!data) return;
+    const svc = data.service || {};
+    const prefs = data.preferences || {};
+    const hlth = data.protection_health || {};
+
+    const stateBadge = document.getElementById("serviceStateBadge");
+    const isDegraded = svc.running && (hlth.health === "degraded" || hlth.health === "unavailable");
+    const label = !svc.running ? "Stopped" : (isDegraded ? "Degraded" : "Running");
+    const badgeClass = !svc.running ? "status-neutral" : (isDegraded ? "status-amber" : "status-success");
+    if (stateBadge) {
+        stateBadge.textContent = label;
+        stateBadge.className = `status-badge ${badgeClass}`;
+    }
+
+    const backendEl = document.getElementById("serviceBackend");
+    if (backendEl) backendEl.textContent = `${svc.platform || "—"} / ${svc.backend || "—"} (${svc.service_name || "netsentinel"})`;
+
+    const pidEl = document.getElementById("servicePidUptime");
+    if (pidEl) {
+        const pidTxt = svc.pid ? `PID ${svc.pid}` : "No PID";
+        const upTxt = svc.uptime_seconds != null ? `${svc.uptime_seconds}s` : "—";
+        pidEl.textContent = `${pidTxt} • ${upTxt}`;
+    }
+
+    const errRow = document.getElementById("serviceErrorRow");
+    const errEl = document.getElementById("serviceLastError");
+    if (errRow && errEl) {
+        if (svc.last_error) {
+            errRow.style.display = "";
+            errEl.textContent = svc.last_error;
+        } else {
+            errRow.style.display = "none";
+        }
+    }
+
+    const map = {
+        toggleRunInBackground: Boolean(prefs.run_in_background),
+        toggleStartOnAppLaunch: Boolean(prefs.start_on_app_launch),
+        toggleStartAtSystemBoot: Boolean(prefs.start_at_system_boot),
+        toggleLaunchDashboardAtLogin: Boolean(prefs.launch_dashboard_at_login),
+    };
+    Object.entries(map).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = val;
+    });
+
+    const logsEl = document.getElementById("serviceLogsPre");
+    if (logsEl && Array.isArray(svc.recent_logs)) {
+        logsEl.textContent = svc.recent_logs.length ? svc.recent_logs.join("\n") : "No service log entries yet.";
+    }
+}
+
+async function fetchServiceSettings() {
+    try {
+        const res = await fetch("/api/settings/service?include_logs=true&log_lines=40", { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        renderServiceSettings(data);
+    } catch (e) { console.error("fetchServiceSettings error:", e); }
+}
+
+async function updateServicePreference(prefKey, value) {
+    try {
+        const res = await fetch("/api/settings/service/preferences", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+            body: JSON.stringify({ [prefKey]: value, operator: state.currentUser || "OPERATOR" }),
+        });
+        const data = await res.json();
+        renderServiceSettings(data);
+        if (data.warnings && data.warnings.length) {
+            showToast("Startup setting warning", data.warnings.join(" "), "warning");
+        } else {
+            showToast("Startup setting updated", `${prefKey} set to ${value ? "enabled" : "disabled"}.`, "success");
+        }
+    } catch (e) {
+        showToast("Update failed", e.message || "Could not update startup preference.", "danger");
+        await fetchServiceSettings();
+    }
+}
+
+async function runServiceAction(action) {
+    try {
+        const res = await fetch("/api/settings/service/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+            body: JSON.stringify({ action, operator: state.currentUser || "OPERATOR" }),
+        });
+        const data = await res.json();
+        showToast(
+            data.success ? `Service: ${action}` : `Service ${action} failed`,
+            data.message || "Completed.",
+            data.success ? "success" : (data.requires_elevation ? "warning" : "danger")
+        );
+        await fetchServiceSettings();
+    } catch (e) {
+        showToast("Service action error", e.message || "Request failed.", "danger");
+    }
+}
+
+async function refreshServiceLogs() {
+    try {
+        const res = await fetch("/api/settings/service/logs?lines=60", { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const logsEl = document.getElementById("serviceLogsPre");
+        if (logsEl) {
+            const lines = Array.isArray(data.lines) ? data.lines : [];
+            logsEl.textContent = lines.length ? lines.join("\n") : "No service log entries yet.";
+        }
+    } catch (e) { console.error("refreshServiceLogs error:", e); }
+}
+
+document.addEventListener("change", (e) => {
+    const input = e.target.closest("[data-pref-key]");
+    if (input) {
+        updateServicePreference(input.dataset.prefKey, input.checked);
+        return;
+    }
+    if (e.target.id === "lanInterfaceSelect") {
+        updateLanConfig({ selected_ip: e.target.value });
+        return;
+    }
+    if (e.target.id === "toggleLanAccessEnabled") {
+        updateLanConfig({ enabled: e.target.checked });
+    }
+});
+
+let _lastLanUrl = "";
+
+function renderLanAccess(data) {
+    if (!data) return;
+    _lastLanUrl = data.dashboard_url || "";
+
+    const ovBadge = document.getElementById("overviewLanBadge");
+    const ovUrl = document.getElementById("overviewLanUrl");
+    if (ovBadge) {
+        ovBadge.textContent = data.available ? "LAN Ready" : (data.lan_access_enabled ? "No LAN IP" : "Disabled");
+        ovBadge.className = `status-badge ${data.available ? "status-success" : "status-amber"}`;
+    }
+    if (ovUrl) ovUrl.textContent = data.dashboard_url || "Localhost only";
+
+    const badge = document.getElementById("lanAccessStatusBadge");
+    if (badge) {
+        badge.textContent = data.available ? "LAN Ready" : (data.lan_access_enabled ? "No LAN IP" : "LAN Disabled");
+        badge.className = `status-badge ${data.available ? "status-success" : (data.lan_access_enabled ? "status-amber" : "status-danger")}`;
+    }
+
+    const img = document.getElementById("lanQrImg");
+    const placeholder = document.getElementById("lanQrPlaceholder");
+    if (img && placeholder) {
+        if (data.available && data.qr_data_uri) {
+            img.src = data.qr_data_uri;
+            img.style.display = "block";
+            placeholder.style.display = "none";
+        } else {
+            img.style.display = "none";
+            placeholder.style.display = "block";
+            placeholder.textContent = (data.warnings && data.warnings[0]) || "QR code unavailable.";
+        }
+    }
+
+    const urlEl = document.getElementById("lanDashboardUrl");
+    if (urlEl) urlEl.textContent = data.dashboard_url || "Disabled / Unavailable";
+
+    const selIface = Array.isArray(data.interfaces)
+        ? data.interfaces.find((i) => i.ip === data.selected_ip)
+        : null;
+    const connIfaceEl = document.getElementById("lanConnInterface");
+    if (connIfaceEl) connIfaceEl.textContent = selIface ? selIface.interface : "—";
+    const connIpEl = document.getElementById("lanConnIp");
+    if (connIpEl) connIpEl.textContent = data.selected_ip || "Unavailable";
+    const connPortEl = document.getElementById("lanConnPort");
+    if (connPortEl) connPortEl.textContent = data.port ? String(data.port) : "8000";
+    const connStatusEl = document.getElementById("lanConnStatus");
+    if (connStatusEl) {
+        connStatusEl.textContent = data.available
+            ? "Enabled & Reachable"
+            : (data.lan_access_enabled ? "Enabled (No active LAN IP)" : "Disabled (Localhost only)");
+    }
+
+    const sel = document.getElementById("lanInterfaceSelect");
+    if (sel && Array.isArray(data.interfaces)) {
+        const currentVal = data.selected_ip || "";
+        sel.innerHTML = "";
+        if (!data.interfaces.length) {
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "No active LAN interface found";
+            sel.appendChild(opt);
+        } else {
+            data.interfaces.forEach((iface) => {
+                const opt = document.createElement("option");
+                opt.value = iface.ip;
+                opt.textContent = `${iface.interface} — ${iface.ip}${iface.is_primary ? " (Primary)" : ""}`;
+                if (iface.ip === currentVal) opt.selected = true;
+                sel.appendChild(opt);
+            });
+        }
+    }
+
+    const toggle = document.getElementById("toggleLanAccessEnabled");
+    if (toggle) toggle.checked = Boolean(data.lan_access_enabled);
+
+    const banner = document.getElementById("lanSecurityBanner");
+    if (banner) {
+        const httpNote = data.plain_http_warning
+            ? "Plain HTTP does not encrypt network traffic on the local network; enable TLS/HTTPS on untrusted networks."
+            : "TLS/HTTPS encryption is active for local network traffic.";
+        banner.innerHTML = `<strong>Security Notice:</strong> Authentication is required on the second device (no credentials or tokens are embedded in the QR code). ${httpNote}`;
+    }
+
+    const diag = data.diagnostics || {};
+    const osEl = document.getElementById("lanDiagOs");
+    if (osEl) osEl.textContent = diag.os || "—";
+    const fwHintEl = document.getElementById("lanFirewallHint");
+    if (fwHintEl) fwHintEl.textContent = diag.firewall_rule_hint || "—";
+    const isoEl = document.getElementById("lanIsolationNotes");
+    if (isoEl) isoEl.textContent = Array.isArray(diag.isolation_notes) ? diag.isolation_notes.join(" ") : "—";
+}
+
+async function fetchLanAccess(interfaceIp = "") {
+    const placeholder = document.getElementById("lanQrPlaceholder");
+    const badge = document.getElementById("lanAccessStatusBadge");
+    try {
+        const qs = interfaceIp ? `?interface_ip=${encodeURIComponent(interfaceIp)}` : "";
+        const res = await fetch(`/api/system/lan-access${qs}`, { headers: getAuthHeaders() });
+        if (!res.ok) {
+            let detail = `HTTP ${res.status}`;
+            try {
+                const errBody = await res.json();
+                if (errBody && errBody.detail) detail = errBody.detail;
+            } catch {}
+            if (placeholder) {
+                placeholder.style.display = "block";
+                placeholder.textContent = `Unable to load QR code (${detail}).`;
+            }
+            if (badge) {
+                badge.textContent = "Error";
+                badge.className = "status-badge status-danger";
+            }
+            return;
+        }
+        const data = await res.json();
+        renderLanAccess(data);
+    } catch (e) {
+        console.error("fetchLanAccess error:", e);
+        if (placeholder) {
+            placeholder.style.display = "block";
+            placeholder.textContent = `Unable to load QR code: ${e.message || "Network error"}`;
+        }
+    }
+}
+
+async function updateLanConfig(updates) {
+    try {
+        const res = await fetch("/api/system/lan-access/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+            body: JSON.stringify({ ...updates, operator: state.currentUser || "OPERATOR" }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to update LAN access");
+        renderLanAccess(data);
+        showToast("LAN access updated", data.lan_access_enabled ? `QR ready for ${data.dashboard_url || "LAN"}` : "LAN access disabled (localhost only).", "success");
+    } catch (e) {
+        showToast("LAN update failed", e.message || "Error updating LAN settings.", "danger");
+        await fetchLanAccess();
+    }
+}
+
+async function copyLanUrl() {
+    if (!_lastLanUrl) {
+        showToast("No LAN URL", "Enable LAN access or connect to a local network first.", "warning");
+        return;
+    }
+    try {
+        await navigator.clipboard.writeText(_lastLanUrl);
+        showToast("URL copied", _lastLanUrl, "success");
+    } catch {
+        showToast("Copy URL", _lastLanUrl, "info");
+    }
 }
 
 async function fetchSettingsStorage() {

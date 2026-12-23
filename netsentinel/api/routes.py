@@ -1058,6 +1058,99 @@ def clear_history_and_logs(
     }
 
 
+@router.get("/settings/service")
+def get_service_settings(
+    include_logs: bool = True,
+    log_lines: int = 40,
+    auth: bool = Depends(verify_api_token),
+):
+    """Return Runtime & Startup preferences, live OS service status, and protection health."""
+    from netsentinel.service.manager import get_runtime_startup_state
+
+    return get_runtime_startup_state(include_logs=include_logs, log_lines=max(1, min(log_lines, 200)))
+
+
+@router.post("/settings/service/preferences")
+def update_service_preferences(
+    payload: Dict[str, Any],
+    auth: bool = Depends(verify_api_token),
+):
+    """Update independent Runtime & Startup toggles and apply OS boot/login autostart."""
+    from netsentinel.service.manager import update_startup_preferences
+
+    operator = str(payload.get("operator") or "OPERATOR")
+    return update_startup_preferences(payload, operator=operator)
+
+
+@router.post("/settings/service/action")
+def execute_service_action(
+    payload: Dict[str, Any],
+    auth: bool = Depends(verify_api_token),
+):
+    """Execute Start, Stop, Restart, Enable, Disable, Install, Uninstall, or Status on the OS service."""
+    from netsentinel.service.manager import perform_service_action
+
+    action = str(payload.get("action") or "").strip().lower()
+    if not action:
+        raise HTTPException(status_code=400, detail="Field 'action' is required.")
+    operator = str(payload.get("operator") or "OPERATOR")
+    enable_boot = bool(payload.get("enable_boot", False))
+    result = perform_service_action(action=action, operator=operator, enable_boot=enable_boot)
+    return result.to_dict()
+
+
+@router.get("/settings/service/logs")
+def get_service_logs(
+    lines: int = 50,
+    auth: bool = Depends(verify_api_token),
+):
+    """Return recent background service / engine log lines."""
+    from netsentinel.service.manager import get_service_manager
+
+    mgr = get_service_manager()
+    clamped = max(1, min(lines, 500))
+    return {
+        "backend": mgr.backend_name,
+        "lines": mgr.get_logs(clamped),
+    }
+
+
+@router.get("/system/lan-access")
+def get_lan_access_info(
+    request: Request,
+    interface_ip: Optional[str] = None,
+    auth: bool = Depends(verify_api_token),
+):
+    """Return detected LAN IPv4 interfaces, validated dashboard URL, and QR code."""
+    from netsentinel.service.lan_access import build_lan_access_payload
+
+    port = request.url.port or int(os.getenv("NETSENTINEL_PORT", "8000"))
+    scheme = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    return build_lan_access_payload(port=port, scheme=scheme, requested_ip=interface_ip)
+
+
+@router.post("/system/lan-access/config")
+def update_lan_access_settings(
+    request: Request,
+    payload: Dict[str, Any],
+    auth: bool = Depends(verify_api_token),
+):
+    """Enable/disable LAN access or select preferred LAN interface IP."""
+    from netsentinel.service.lan_access import build_lan_access_payload, update_lan_access_config
+
+    operator = str(payload.get("operator") or "OPERATOR")
+    enabled = payload.get("enabled") if "enabled" in payload else None
+    selected_ip = payload.get("selected_ip") if "selected_ip" in payload else None
+    try:
+        update_lan_access_config(enabled=enabled, selected_ip=selected_ip, operator=operator)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    port = request.url.port or int(os.getenv("NETSENTINEL_PORT", "8000"))
+    scheme = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    return build_lan_access_payload(port=port, scheme=scheme)
+
+
 @router.get("/threat-intel/feed")
 def list_threat_intel_feed(auth: bool = Depends(verify_api_token)):
     """Lists all cached threat intelligence indicators with freshness and confidence metadata."""

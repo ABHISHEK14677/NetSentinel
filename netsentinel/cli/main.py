@@ -924,5 +924,221 @@ def settings_clear_history(operator: str, yes: bool, as_json: bool) -> None:
 cli.add_command(settings_cmd, name="settings")
 
 
+# ── Background Service & Auto-Startup Commands ────────────────────────────────
+
+
+@cli.group()
+def service() -> None:
+    """Manage background service, boot startup, and dashboard login autostart."""
+
+
+@service.command("status")
+@click.option("--logs/--no-logs", default=False, help="Include recent service log lines.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_status(logs: bool, as_json: bool) -> None:
+    """Show background service status, startup toggles, permissions, and health."""
+    _init_runtime()
+    from netsentinel.service.manager import get_runtime_startup_state
+
+    state = get_runtime_startup_state(include_logs=logs)
+    if as_json:
+        _emit_json(state)
+        return
+    svc = state["service"]
+    prefs = state["preferences"]
+    hlth = state["protection_health"]
+    table = Table(title="NetSentinel Background Service & Startup", show_header=False)
+    table.add_column("Field", style="bold cyan")
+    table.add_column("Value")
+    table.add_row("Platform / Backend", f"{svc['platform']} / {svc['backend']} ({svc['scope']})")
+    table.add_row("Service State", svc["state"])
+    table.add_row("Installed / Enabled", f"{svc['installed']} / {svc['enabled']}")
+    table.add_row("PID / Uptime", f"{svc.get('pid') or '—'} / {svc.get('uptime_seconds') or '—'}s")
+    table.add_row("Protection Health", f"{hlth['health']} — {hlth['detail']}")
+    table.add_row("Run in Background", str(prefs["run_in_background"]))
+    table.add_row("Start on App Launch", str(prefs["start_on_app_launch"]))
+    table.add_row("Start at System Boot", str(prefs["start_at_system_boot"]))
+    table.add_row("Launch UI at Login", str(prefs["launch_dashboard_at_login"]))
+    table.add_row("Permissions", svc["permissions"]["detail"])
+    if svc.get("last_error"):
+        table.add_row("Last Error", f"[red]{svc['last_error']}[/red]")
+    console.print(table)
+
+
+@service.command("install")
+@click.option("--boot/--no-boot", default=False, help="Also enable startup at system boot.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_install(boot: bool, as_json: bool) -> None:
+    """Install the OS background service (systemd / Windows SCM / launchd)."""
+    _init_runtime()
+    from netsentinel.service.manager import perform_service_action
+
+    res = perform_service_action("install", operator="CLI_OPERATOR", enable_boot=boot)
+    if as_json:
+        _emit_json(res.to_dict())
+    else:
+        style = "green" if res.success else "red"
+        console.print(f"[{style}]{res.message}[/{style}]")
+    if not res.success:
+        sys.exit(2)
+
+
+@service.command("uninstall")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_uninstall(as_json: bool) -> None:
+    """Stop, disable, and remove the OS background service."""
+    _init_runtime()
+    from netsentinel.service.manager import perform_service_action
+
+    res = perform_service_action("uninstall", operator="CLI_OPERATOR")
+    if as_json:
+        _emit_json(res.to_dict())
+    else:
+        style = "green" if res.success else "red"
+        console.print(f"[{style}]{res.message}[/{style}]")
+    if not res.success:
+        sys.exit(2)
+
+
+@service.command("start")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_start(as_json: bool) -> None:
+    """Start the NetSentinel background service."""
+    _init_runtime()
+    from netsentinel.service.manager import perform_service_action
+
+    res = perform_service_action("start", operator="CLI_OPERATOR")
+    if as_json:
+        _emit_json(res.to_dict())
+    else:
+        style = "green" if res.success else "red"
+        console.print(f"[{style}]{res.message}[/{style}]")
+    if not res.success:
+        sys.exit(2)
+
+
+@service.command("stop")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_stop(as_json: bool) -> None:
+    """Gracefully stop the NetSentinel background service."""
+    _init_runtime()
+    from netsentinel.service.manager import perform_service_action
+
+    res = perform_service_action("stop", operator="CLI_OPERATOR")
+    if as_json:
+        _emit_json(res.to_dict())
+    else:
+        style = "green" if res.success else "red"
+        console.print(f"[{style}]{res.message}[/{style}]")
+    if not res.success:
+        sys.exit(2)
+
+
+@service.command("restart")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_restart(as_json: bool) -> None:
+    """Gracefully restart the NetSentinel background service."""
+    _init_runtime()
+    from netsentinel.service.manager import perform_service_action
+
+    res = perform_service_action("restart", operator="CLI_OPERATOR")
+    if as_json:
+        _emit_json(res.to_dict())
+    else:
+        style = "green" if res.success else "red"
+        console.print(f"[{style}]{res.message}[/{style}]")
+    if not res.success:
+        sys.exit(2)
+
+
+@service.command("enable")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_enable(as_json: bool) -> None:
+    """Enable automatic background engine startup at system boot."""
+    _init_runtime()
+    from netsentinel.service.manager import update_startup_preferences
+
+    res = update_startup_preferences({"start_at_system_boot": True}, operator="CLI_OPERATOR")
+    if as_json:
+        _emit_json(res)
+    else:
+        if res.get("success"):
+            console.print("[green]Enabled system boot startup.[/green]")
+        else:
+            console.print(f"[red]Failed:[/red] {'; '.join(res.get('warnings', []))}")
+    if not res.get("success"):
+        sys.exit(2)
+
+
+@service.command("disable")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_disable(as_json: bool) -> None:
+    """Disable automatic background engine startup at system boot."""
+    _init_runtime()
+    from netsentinel.service.manager import update_startup_preferences
+
+    res = update_startup_preferences({"start_at_system_boot": False}, operator="CLI_OPERATOR")
+    if as_json:
+        _emit_json(res)
+    else:
+        if res.get("success"):
+            console.print("[green]Disabled system boot startup.[/green]")
+        else:
+            console.print(f"[red]Failed:[/red] {'; '.join(res.get('warnings', []))}")
+    if not res.get("success"):
+        sys.exit(2)
+
+
+@service.command("startup")
+@click.option("--background", type=bool, default=None, help="Keep engine running when dashboard closes.")
+@click.option("--app-launch", type=bool, default=None, help="Auto-start/connect engine on app launch.")
+@click.option("--boot", type=bool, default=None, help="Start engine at system boot.")
+@click.option("--login-ui", type=bool, default=None, help="Launch dashboard at user login.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_startup(
+    background: Optional[bool],
+    app_launch: Optional[bool],
+    boot: Optional[bool],
+    login_ui: Optional[bool],
+    as_json: bool,
+) -> None:
+    """View or update independent Runtime & Startup preferences."""
+    _init_runtime()
+    from netsentinel.service.manager import get_runtime_startup_state, update_startup_preferences
+
+    updates: Dict[str, Any] = {}
+    if background is not None:
+        updates["run_in_background"] = background
+    if app_launch is not None:
+        updates["start_on_app_launch"] = app_launch
+    if boot is not None:
+        updates["start_at_system_boot"] = boot
+    if login_ui is not None:
+        updates["launch_dashboard_at_login"] = login_ui
+
+    state = update_startup_preferences(updates, operator="CLI_OPERATOR") if updates else get_runtime_startup_state()
+    if as_json:
+        _emit_json(state)
+        return
+    console.print_json(data=state["preferences"])
+
+
+@service.command("logs")
+@click.option("--lines", default=50, show_default=True, help="Number of recent log lines to display.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+def service_logs(lines: int, as_json: bool) -> None:
+    """Show recent background service logs."""
+    _init_runtime()
+    from netsentinel.service.manager import get_service_manager
+
+    mgr = get_service_manager()
+    entries = mgr.get_logs(max(1, min(lines, 500)))
+    if as_json:
+        _emit_json({"backend": mgr.backend_name, "lines": entries})
+        return
+    for line in entries:
+        console.print(line)
+
+
 if __name__ == "__main__":
     cli()

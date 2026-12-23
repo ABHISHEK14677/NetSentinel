@@ -94,6 +94,10 @@
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                         <span>System Health</span>
                     </button>
+                    <button type="button" class="nav-item" data-nav="linked-devices">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 14h3v3h-3zM14 18h3v3h-3zM18 18h3v3h-3z"/></svg>
+                        <span>Linked Devices</span>
+                    </button>
                     <button type="button" class="nav-item" data-nav="settings">
                         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span>Settings</span>
@@ -361,6 +365,22 @@
                                     <tr><td colspan="6" class="empty-state">Loading response activity…</td></tr>
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+
+                    <div class="panel" style="margin-top: 16px;">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Connect Device (LAN Access)</h2>
+                            </div>
+                            <span class="status-badge status-neutral" id="overviewLanBadge">Checking…</span>
+                        </div>
+                        <div class="panel-footer" style="border-top: none; background: transparent;">
+                            <span>Access this console from a phone, tablet, or second PC on the same LAN: <code id="overviewLanUrl">—</code></span>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="btn btn-secondary btn-sm" id="btnOverviewCopyLanUrl">Copy URL</button>
+                                <button type="button" class="btn btn-primary btn-sm" data-nav="linked-devices">Show QR Code</button>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -995,6 +1015,80 @@
 
                 <!-- ═══ VIEW 12: SETTINGS & STORAGE RETENTION ═══ -->
                 <section id="view-settings" class="view-pane">
+                    <div class="panel" style="margin-bottom: 16px;">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Runtime &amp; Startup</h2>
+                            </div>
+                            <span class="status-badge status-neutral" id="serviceStateBadge">Stopped</span>
+                        </div>
+
+                        <div class="runtime-meta-grid">
+                            <div class="runtime-meta-cell">
+                                <span class="kv-key">Platform &amp; Backend</span>
+                                <span class="kv-val mono" id="serviceBackend">—</span>
+                            </div>
+                            <div class="runtime-meta-cell">
+                                <span class="kv-key">PID &amp; Uptime</span>
+                                <span class="kv-val tabular" id="servicePidUptime">—</span>
+                            </div>
+                        </div>
+                        <div class="kv-row" id="serviceErrorRow" style="display:none;">
+                            <span class="kv-key">Error</span>
+                            <span class="kv-val status-danger mono" id="serviceLastError">—</span>
+                        </div>
+
+                        <div class="setting-toggle-list">
+                            <label class="setting-toggle-row" for="toggleRunInBackground">
+                                <span class="setting-toggle-title">Run in Background</span>
+                                <span class="switch">
+                                    <input type="checkbox" id="toggleRunInBackground" data-pref-key="run_in_background">
+                                    <span class="switch-slider"></span>
+                                </span>
+                            </label>
+                            <label class="setting-toggle-row" for="toggleStartOnAppLaunch">
+                                <span class="setting-toggle-title">Start on Application Launch</span>
+                                <span class="switch">
+                                    <input type="checkbox" id="toggleStartOnAppLaunch" data-pref-key="start_on_app_launch">
+                                    <span class="switch-slider"></span>
+                                </span>
+                            </label>
+                            <label class="setting-toggle-row" for="toggleStartAtSystemBoot">
+                                <span class="setting-toggle-title">Start at System Boot</span>
+                                <span class="switch">
+                                    <input type="checkbox" id="toggleStartAtSystemBoot" data-pref-key="start_at_system_boot">
+                                    <span class="switch-slider"></span>
+                                </span>
+                            </label>
+                            <label class="setting-toggle-row" for="toggleLaunchDashboardAtLogin">
+                                <span class="setting-toggle-title">Launch Dashboard at Login</span>
+                                <span class="switch">
+                                    <input type="checkbox" id="toggleLaunchDashboardAtLogin" data-pref-key="launch_dashboard_at_login">
+                                    <span class="switch-slider"></span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div class="service-controls-bar">
+                            <button type="button" class="btn btn-primary btn-sm" data-service-action="start">Start</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-service-action="stop">Stop</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-service-action="restart">Restart</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-service-action="enable">Enable Boot</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-service-action="disable">Disable Boot</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-service-action="install">Install Service</button>
+                            <button type="button" class="btn btn-danger-outline btn-sm" data-service-action="uninstall">Uninstall Service</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-service-action="status">Refresh Status</button>
+                        </div>
+
+                        <div class="service-logs-wrap">
+                            <div class="service-logs-header">
+                                <span>Recent Service Logs</span>
+                                <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshServiceLogs">Refresh Logs</button>
+                            </div>
+                            <pre class="service-logs-box" id="serviceLogsPre">No service logs loaded yet.</pre>
+                        </div>
+                    </div>
+
                     <div class="panel">
                         <div class="panel-header">
                             <div class="panel-header-left">
@@ -1033,6 +1127,95 @@
                             <button type="button" class="btn btn-danger btn-sm" id="btnClearHistoryLogs">
                                 Clear History &amp; Logs
                             </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ VIEW 13: LINKED DEVICES ═══ -->
+                <section id="view-linked-devices" class="view-pane">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-header-left">
+                                <h2 class="panel-title">Linked Devices</h2>
+                            </div>
+                            <span class="status-badge status-neutral" id="lanAccessStatusBadge">Checking…</span>
+                        </div>
+
+                        <div class="lan-qr-grid">
+                            <div class="lan-qr-card">
+                                <div class="lan-qr-frame" id="lanQrFrame">
+                                    <img id="lanQrImg" alt="LAN Dashboard QR Code" style="display:none; width:210px; height:210px;">
+                                    <div id="lanQrPlaceholder" class="lan-qr-empty">Generating QR code…</div>
+                                </div>
+                            </div>
+
+                            <div class="lan-qr-details">
+                                <div class="kv-list">
+                                    <div class="kv-row">
+                                        <span class="kv-key">Dashboard URL</span>
+                                        <span class="kv-val lan-url-row">
+                                            <code id="lanDashboardUrl">—</code>
+                                            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyLanUrl">Copy URL</button>
+                                            <button type="button" class="btn btn-primary btn-sm" id="btnRefreshLanQr">Refresh QR Code</button>
+                                        </span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Network Interface</span>
+                                        <span class="kv-val">
+                                            <select id="lanInterfaceSelect" class="input-select" style="min-width: 240px;">
+                                                <option value="">Auto-detect primary LAN</option>
+                                            </select>
+                                        </span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Selected Interface</span>
+                                        <span class="kv-val mono" id="lanConnInterface">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Local IPv4 Address</span>
+                                        <span class="kv-val mono" id="lanConnIp">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">Application Port</span>
+                                        <span class="kv-val mono tabular" id="lanConnPort">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <span class="kv-key">LAN Access Status</span>
+                                        <span class="kv-val" id="lanConnStatus">—</span>
+                                    </div>
+                                    <div class="kv-row">
+                                        <label for="toggleLanAccessEnabled" style="cursor:pointer; flex:1;">
+                                            <div class="setting-toggle-title">LAN Access</div>
+                                            <div class="setting-toggle-desc">Allow devices on the local network to access the dashboard.</div>
+                                        </label>
+                                        <span class="kv-val">
+                                            <label class="switch" for="toggleLanAccessEnabled" style="margin:0;">
+                                                <input type="checkbox" id="toggleLanAccessEnabled" checked>
+                                                <span class="switch-slider"></span>
+                                            </label>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="kv-list kv-list-bordered">
+                            <div class="kv-row">
+                                <span class="kv-key">Host OS</span>
+                                <span class="kv-val mono" id="lanDiagOs">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Firewall Guidance</span>
+                                <span class="kv-val mono" id="lanFirewallHint">—</span>
+                            </div>
+                            <div class="kv-row">
+                                <span class="kv-key">Troubleshooting</span>
+                                <span class="kv-val" id="lanIsolationNotes">—</span>
+                            </div>
+                        </div>
+
+                        <div class="lan-security-banner" id="lanSecurityBanner" style="margin: 12px 18px 16px;">
+                            <strong>Security Notice:</strong> Authentication is required on the second device. Plain HTTP does not encrypt local network traffic.
                         </div>
                     </div>
                 </section>

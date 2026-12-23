@@ -13,6 +13,7 @@ rich>=13.0.0
 numpy>=1.26.0
 scikit-learn>=1.4.0
 PyYAML>=6.0
+qrcode[pil]>=7.4
 
 # Optional packet capture & testing
 scapy>=2.5.0
