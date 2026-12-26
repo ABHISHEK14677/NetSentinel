@@ -5,8 +5,8 @@
 !include "x64.nsh"
 
 !define PRODUCT_NAME "NetSentinel"
-!define PRODUCT_VERSION "14.0.4.0"
-!define PRODUCT_DISPLAY_VERSION "14.0.4"
+!define PRODUCT_VERSION "14.0.5.0"
+!define PRODUCT_DISPLAY_VERSION "14.0.5"
 !define PRODUCT_PUBLISHER "NetSentinel Security"
 !define PRODUCT_WEB_SITE "https://github.com/ABHISHEK14677/NetSentinel"
 !define PRODUCT_EXE "NetSentinel.exe"
