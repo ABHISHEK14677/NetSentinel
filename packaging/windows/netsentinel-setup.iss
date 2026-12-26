@@ -1,9 +1,9 @@
 ; NetSentinel Inno Setup Installer Script
 ; Produces dist\NetSentinel-Windows-Setup.exe
-; Build on Windows with: iscc /DAppVersion=14.0.2 packaging\windows\netsentinel-setup.iss
+; Build on Windows with: iscc /DAppVersion=14.0.3 packaging\windows\netsentinel-setup.iss
 
 #ifndef AppVersion
-  #define AppVersion "14.0.2"
+  #define AppVersion "14.0.3"
 #endif
 
 #define AppName "NetSentinel"
