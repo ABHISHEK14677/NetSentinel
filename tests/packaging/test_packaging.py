@@ -58,14 +58,13 @@ def test_release_workflow_enforces_required_artifacts() -> None:
     with open(path, "r", encoding="utf-8") as fh:
         content = fh.read()
     for expected_asset in (
-        "NetSentinel-Windows-Setup.exe",
-        "NetSentinel.exe",
-        "netsentinel-windows-amd64.exe",
-        "NetSentinel-Linux-amd64.deb",
-        "netsentinel-linux-amd64",
+        "NetSentinel-Setup-Windows-x64.exe",
+        "netsentinel-linux-amd64.deb",
         "NetSentinel-macOS.dmg",
-        "netsentinel-macos-arm64",
-        "netsentinel-macos-x86_64",
+        "netsentinel-cli-windows-x64.zip",
+        "netsentinel-cli-linux-x64.tar.gz",
+        "netsentinel-cli-macos-arm64.tar.gz",
+        "netsentinel-cli-macos-x64.tar.gz",
         "SHA256SUMS",
     ):
         assert expected_asset in content, f"Missing {expected_asset} in build-release.yml"
@@ -73,7 +72,7 @@ def test_release_workflow_enforces_required_artifacts() -> None:
 
 @pytest.mark.platform_linux
 def test_debian_package_metadata_and_contents() -> None:
-    deb_path = os.path.join(ROOT, "dist", "NetSentinel-Linux-amd64.deb")
+    deb_path = os.path.join(ROOT, "dist", "netsentinel-linux-amd64.deb")
     if not shutil.which("dpkg-deb") or not os.path.exists(deb_path):
         pytest.skip("dpkg-deb or built .deb package not present")
 

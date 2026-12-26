@@ -36,23 +36,27 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architectural details.
 
 Download prebuilt software directly from **[GitHub Releases](https://github.com/ABHISHEK14677/NetSentinel/releases)** (no repository cloning required once a tagged release is published).
 
-### GUI Software (Desktop / Installer)
+### 1. GUI Downloads (Desktop / Installer)
 
-| Platform | Architecture | Release Asset | Notes |
+| # | Platform | Architecture | Release Asset | Notes |
+|---|---|---|---|---|
+| 1 | **Windows** | `x64` | `NetSentinel-Setup-Windows-x64.exe` | Installer with Start Menu & optional Desktop shortcuts, upgrade & uninstall support. **Unsigned.** |
+| 2 | **Linux** | `amd64` (Debian / Ubuntu / Kali) | `netsentinel-linux-amd64.deb` | System package with desktop launcher, systemd unit & isolated venv. |
+| 3 | **macOS** | `arm64` (Apple Silicon) | `NetSentinel-macOS.dmg` | Contains `NetSentinel.app`. **Unsigned & unnotarized** unless Apple signing secrets are configured in CI. |
+
+### 2. Terminal CLI Downloads
+
+| # | Platform | Architecture | Release Asset |
 |---|---|---|---|
-| **Windows** | x64 (`amd64`) | `NetSentinel-Windows-Setup.exe` | Installer with Start Menu & optional Desktop shortcuts, upgrade & uninstall support. **Unsigned.** |
-| **Windows** | x64 (`amd64`) | `NetSentinel.exe` | Portable GUI executable (no Python install required). **Unsigned.** |
-| **Linux** | `amd64` (Debian / Ubuntu / Kali) | `NetSentinel-Linux-amd64.deb` | System package with desktop launcher, systemd unit & isolated venv. |
-| **macOS** | Apple Silicon (`arm64`) | `NetSentinel-macOS.dmg` (or `.zip`) | Desktop `.app` bundle. **Unsigned & unnotarized** unless Apple signing secrets are configured in CI. |
+| 4 | **Windows** | `x64` | `netsentinel-cli-windows-x64.zip` |
+| 5 | **Linux** | `x64` | `netsentinel-cli-linux-x64.tar.gz` |
+| 6 | **macOS** | `arm64` (Apple Silicon) | `netsentinel-cli-macos-arm64.tar.gz` |
+| 7 | **macOS** | `x64` (`x86_64`) | `netsentinel-cli-macos-x64.tar.gz` |
 
-### Standalone CLI Binaries
+### 3. Source Code
 
-| Platform | Architecture | Release Asset |
-|---|---|---|
-| **Windows** | x64 (`amd64`) | `netsentinel-windows-amd64.exe` |
-| **Linux** | `amd64` | `netsentinel-linux-amd64` |
-| **macOS** | Apple Silicon (`arm64`) | `netsentinel-macos-arm64` |
-| **macOS** | `x86_64` | `netsentinel-macos-x86_64` |
+8. **Source code (zip)** — GitHub-generated archive on each Release page
+9. **Source code (tar.gz)** — GitHub-generated archive on each Release page
 
 ### Integrity Verification
 
@@ -162,6 +166,9 @@ All commands support `--help` and `--json` for machine-readable output, and `--a
 - `netsentinel doctor` — Run diagnostics (OS, Python, DB, audit chain, firewall capabilities)
 - `netsentinel status` — Show protection mode, firewall state, and operational counts
 - `netsentinel health` — Check system resource health and firewall adapter status
+- `netsentinel start [--foreground]` — Start NetSentinel (background service by default, or foreground server)
+- `netsentinel stop` — Gracefully stop the NetSentinel background service
+- `netsentinel dashboard` — Open the NetSentinel web dashboard in the default browser
 - `netsentinel serve --host 0.0.0.0 --port 8000 [--open-browser]` — Start FastAPI server & web dashboard (env: `HOST`, `PORT`, `NETSENTINEL_OPEN_BROWSER`)
 - `netsentinel threats list` — List recent threat events
 - `netsentinel threats ingest --source-ip 203.0.113.45 --category PORT_SCAN` — Ingest a threat event
@@ -253,4 +260,4 @@ pytest -v
 
 ## 18. Release Downloads & Checksums
 
-Release builds and SHA-256 checksums are produced by `.github/workflows/build-release.yml` on tagged releases (`v*`). Local Linux `.deb` builds output `dist/NetSentinel-Linux-amd64.deb` and `dist/NetSentinel-Linux-amd64.deb.sha256`.
+Release builds and SHA-256 checksums are produced by `.github/workflows/build-release.yml` on tagged releases (`v*`). Local Linux `.deb` builds output `dist/netsentinel-linux-amd64.deb` and `dist/netsentinel-linux-amd64.deb.sha256`.

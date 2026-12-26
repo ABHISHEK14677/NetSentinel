@@ -42,5 +42,14 @@ export NETSENTINEL_FIREWALL_BACKEND="simulator"
 "$CLI_BIN" doctor --json
 "$CLI_BIN" audit verify --json
 
+CLI_ARCHIVE="dist/netsentinel-cli-linux-x64.tar.gz"
+CLI_STAGE="${TMP_DIR}/netsentinel-cli-linux-x64"
+mkdir -p "$CLI_STAGE"
+cp -f "$CLI_BIN" "${CLI_STAGE}/netsentinel"
+chmod 0755 "${CLI_STAGE}/netsentinel"
+cp -f README.md LICENSE "${CLI_STAGE}/"
+tar -C "$TMP_DIR" -czf "$CLI_ARCHIVE" "netsentinel-cli-linux-x64"
+
 (cd dist && sha256sum "netsentinel-linux-amd64" > "netsentinel-linux-amd64.sha256")
-echo "Built and smoke-tested Linux CLI binary: ${CLI_BIN}"
+(cd dist && sha256sum "netsentinel-cli-linux-x64.tar.gz" > "netsentinel-cli-linux-x64.tar.gz.sha256")
+echo "Built and smoke-tested Linux CLI archive: ${CLI_ARCHIVE}"

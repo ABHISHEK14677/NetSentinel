@@ -84,6 +84,23 @@ if (-not $SkipCli) {
 
     $CliHash = (Get-FileHash $CliExe -Algorithm SHA256).Hash.ToLower()
     "$CliHash  netsentinel-windows-amd64.exe" | Out-File -Encoding ascii "dist\netsentinel-windows-amd64.exe.sha256"
+
+    # Package standardized Windows CLI archive: dist\netsentinel-cli-windows-x64.zip
+    $CliStage = Join-Path $env:TEMP "netsentinel_cli_win_pkg_$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Force -Path $CliStage | Out-Null
+    try {
+        Copy-Item $CliExe (Join-Path $CliStage "netsentinel.exe") -Force
+        Copy-Item "README.md" (Join-Path $CliStage "README.md") -Force
+        Copy-Item "LICENSE" (Join-Path $CliStage "LICENSE") -Force
+        $CliZip = "dist\netsentinel-cli-windows-x64.zip"
+        if (Test-Path $CliZip) { Remove-Item $CliZip -Force }
+        Compress-Archive -Path (Join-Path $CliStage "*") -DestinationPath $CliZip -Force
+        $CliZipHash = (Get-FileHash $CliZip -Algorithm SHA256).Hash.ToLower()
+        "$CliZipHash  netsentinel-cli-windows-x64.zip" | Out-File -Encoding ascii "dist\netsentinel-cli-windows-x64.zip.sha256"
+        Write-Host "Packaged Windows CLI archive: $CliZip" -ForegroundColor Green
+    } finally {
+        Remove-Item -Recurse -Force $CliStage -ErrorAction SilentlyContinue
+    }
 }
 
 # 2. Portable GUI: dist\NetSentinel.exe & onedir dist\NetSentinel\NetSentinel.exe
@@ -108,7 +125,7 @@ if (-not $SkipGui) {
         & $Python -m PyInstaller --clean --noconfirm platforms\windows\packaging\netsentinel.spec
         if ($LASTEXITCODE -ne 0) { throw "PyInstaller onedir GUI build failed." }
 
-        $SetupExe = (Resolve-Path "dist").Path + "\NetSentinel-Windows-Setup.exe"
+        $SetupExe = (Resolve-Path "dist").Path + "\NetSentinel-Setup-Windows-x64.exe"
         $Makensis = $null
         $cmdNs = Get-Command makensis -ErrorAction SilentlyContinue
         if ($cmdNs) {
@@ -124,7 +141,7 @@ if (-not $SkipGui) {
         }
 
         if ($Makensis) {
-            Write-Host "Building dist\NetSentinel-Windows-Setup.exe via NSIS ($Makensis)..." -ForegroundColor Cyan
+            Write-Host "Building dist\NetSentinel-Setup-Windows-x64.exe via NSIS ($Makensis)..." -ForegroundColor Cyan
             $SourceDir = (Resolve-Path "dist\NetSentinel").Path
             & $Makensis "/DSOURCE_DIR=$SourceDir" "/DOUTPUT_EXE=$SetupExe" "platforms\windows\packaging\installer.nsi"
             if ($LASTEXITCODE -ne 0) { throw "NSIS installer build failed." }
@@ -143,17 +160,17 @@ if (-not $SkipGui) {
                 }
             }
             if ($Iscc) {
-                Write-Host "Building dist\NetSentinel-Windows-Setup.exe via Inno Setup ($Iscc)..." -ForegroundColor Cyan
+                Write-Host "Building dist\NetSentinel-Setup-Windows-x64.exe via Inno Setup ($Iscc)..." -ForegroundColor Cyan
                 & $Iscc "packaging\windows\netsentinel-setup.iss"
                 if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer build failed." }
             } else {
-                Write-Warning "Neither NSIS (makensis.exe) nor Inno Setup (ISCC.exe) found; skipping NetSentinel-Windows-Setup.exe."
+                Write-Warning "Neither NSIS (makensis.exe) nor Inno Setup (ISCC.exe) found; skipping NetSentinel-Setup-Windows-x64.exe."
             }
         }
 
         if (Test-Path $SetupExe) {
             $SetupHash = (Get-FileHash $SetupExe -Algorithm SHA256).Hash.ToLower()
-            "$SetupHash  NetSentinel-Windows-Setup.exe" | Out-File -Encoding ascii "dist\NetSentinel-Windows-Setup.exe.sha256"
+            "$SetupHash  NetSentinel-Setup-Windows-x64.exe" | Out-File -Encoding ascii "dist\NetSentinel-Setup-Windows-x64.exe.sha256"
         }
     }
 }

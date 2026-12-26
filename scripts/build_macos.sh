@@ -44,8 +44,21 @@ export NETSENTINEL_FIREWALL_BACKEND="simulator"
 "$CLI_OUT" doctor --json
 "$CLI_OUT" audit verify --json
 
+if [[ "$ARCH" == "x86_64" ]]; then
+  CLI_ARCHIVE_NAME="netsentinel-cli-macos-x64"
+else
+  CLI_ARCHIVE_NAME="netsentinel-cli-macos-arm64"
+fi
+CLI_STAGE="${TMP_DIR}/${CLI_ARCHIVE_NAME}"
+mkdir -p "$CLI_STAGE"
+cp -f "$CLI_OUT" "${CLI_STAGE}/netsentinel"
+chmod 0755 "${CLI_STAGE}/netsentinel"
+cp -f README.md LICENSE "${CLI_STAGE}/"
+tar -C "$TMP_DIR" -czf "dist/${CLI_ARCHIVE_NAME}.tar.gz" "$CLI_ARCHIVE_NAME"
+
 (cd dist && shasum -a 256 "netsentinel-macos-${ARCH}" > "netsentinel-macos-${ARCH}.sha256")
-echo "Built and smoke-tested macOS CLI binary: ${CLI_OUT}"
+(cd dist && shasum -a 256 "${CLI_ARCHIVE_NAME}.tar.gz" > "${CLI_ARCHIVE_NAME}.tar.gz.sha256")
+echo "Built and smoke-tested macOS CLI archive: dist/${CLI_ARCHIVE_NAME}.tar.gz"
 
 # 2. Build macOS GUI (.app packaged into .dmg, falling back to .zip)
 if [[ "$BUILD_GUI" == "1" ]]; then

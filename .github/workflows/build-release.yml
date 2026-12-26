@@ -35,20 +35,20 @@ jobs:
       - name: Build and verify .deb
         run: |
           bash scripts/build_deb.sh
-          test -s dist/NetSentinel-Linux-amd64.deb
-          dpkg-deb --info dist/NetSentinel-Linux-amd64.deb
-          dpkg-deb --contents dist/NetSentinel-Linux-amd64.deb
-          (cd dist && sha256sum -c NetSentinel-Linux-amd64.deb.sha256)
+          test -s dist/netsentinel-linux-amd64.deb
+          dpkg-deb --info dist/netsentinel-linux-amd64.deb
+          dpkg-deb --contents dist/netsentinel-linux-amd64.deb
+          (cd dist && sha256sum -c netsentinel-linux-amd64.deb.sha256)
       - name: Upload Linux .deb artifact
         uses: actions/upload-artifact@v4
         with:
           name: netsentinel-linux-deb
           path: |
-            dist/NetSentinel-Linux-amd64.deb
-            dist/NetSentinel-Linux-amd64.deb.sha256
+            dist/netsentinel-linux-amd64.deb
+            dist/netsentinel-linux-amd64.deb.sha256
 
   build-linux-cli:
-    name: Build Linux CLI (amd64)
+    name: Build Linux CLI (x64)
     needs: test-gate
     runs-on: ubuntu-latest
     steps:
@@ -56,21 +56,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build and smoke-test Linux CLI binary
+      - name: Build and smoke-test Linux CLI archive
         run: |
           bash scripts/build_linux_cli.sh
-          test -s dist/netsentinel-linux-amd64
-          (cd dist && sha256sum -c netsentinel-linux-amd64.sha256)
+          test -s dist/netsentinel-cli-linux-x64.tar.gz
+          (cd dist && sha256sum -c netsentinel-cli-linux-x64.tar.gz.sha256)
       - name: Upload Linux CLI artifact
         uses: actions/upload-artifact@v4
         with:
           name: netsentinel-linux-cli
           path: |
-            dist/netsentinel-linux-amd64
-            dist/netsentinel-linux-amd64.sha256
+            dist/netsentinel-cli-linux-x64.tar.gz
+            dist/netsentinel-cli-linux-x64.tar.gz.sha256
 
   build-windows:
-    name: Build Windows GUI & CLI (amd64)
+    name: Build Windows GUI & CLI (x64)
     needs: test-gate
     runs-on: windows-latest
     steps:
@@ -84,7 +84,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/build_windows.ps1
-          foreach ($f in @("dist/NetSentinel-Windows-Setup.exe", "dist/NetSentinel.exe", "dist/netsentinel-windows-amd64.exe")) {
+          foreach ($f in @("dist/NetSentinel-Setup-Windows-x64.exe", "dist/netsentinel-cli-windows-x64.zip")) {
             if (-not (Test-Path $f) -or (Get-Item $f).Length -eq 0) {
               throw "Missing or empty Windows artifact: $f"
             }
@@ -94,12 +94,10 @@ jobs:
         with:
           name: netsentinel-windows
           path: |
-            dist/NetSentinel-Windows-Setup.exe
-            dist/NetSentinel-Windows-Setup.exe.sha256
-            dist/NetSentinel.exe
-            dist/NetSentinel.exe.sha256
-            dist/netsentinel-windows-amd64.exe
-            dist/netsentinel-windows-amd64.exe.sha256
+            dist/NetSentinel-Setup-Windows-x64.exe
+            dist/NetSentinel-Setup-Windows-x64.exe.sha256
+            dist/netsentinel-cli-windows-x64.zip
+            dist/netsentinel-cli-windows-x64.zip.sha256
 
   build-macos:
     name: Build macOS GUI & CLI (${{ matrix.os }})
@@ -110,9 +108,11 @@ jobs:
         include:
           - os: macos-14
             arch: arm64
+            cli_archive: netsentinel-cli-macos-arm64.tar.gz
             build_gui: "1"
           - os: macos-13
             arch: x86_64
+            cli_archive: netsentinel-cli-macos-x64.tar.gz
             build_gui: "0"
     runs-on: ${{ matrix.os }}
     steps:
@@ -125,15 +125,15 @@ jobs:
           BUILD_MACOS_GUI: ${{ matrix.build_gui }}
         run: |
           bash scripts/build_macos.sh
-          test -s "dist/netsentinel-macos-${{ matrix.arch }}"
-          (cd dist && shasum -a 256 -c "netsentinel-macos-${{ matrix.arch }}.sha256")
+          test -s "dist/${{ matrix.cli_archive }}"
+          (cd dist && shasum -a 256 -c "${{ matrix.cli_archive }}.sha256")
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
           name: netsentinel-macos-${{ matrix.arch }}
           path: |
-            dist/netsentinel-macos-${{ matrix.arch }}
-            dist/netsentinel-macos-${{ matrix.arch }}.sha256
+            dist/${{ matrix.cli_archive }}
+            dist/${{ matrix.cli_archive }}.sha256
             dist/NetSentinel-macOS.dmg
             dist/NetSentinel-macOS.dmg.sha256
             dist/NetSentinel-macOS.zip
@@ -195,15 +195,14 @@ jobs:
 
           artifacts = {}
           for key, fname in [
-              ("windows", "NetSentinel-Windows-Setup.exe"),
-              ("windows_portable", "NetSentinel.exe"),
-              ("windows_cli", "netsentinel-windows-amd64.exe"),
-              ("linux_deb", "NetSentinel-Linux-amd64.deb"),
-              ("linux_cli", "netsentinel-linux-amd64"),
+              ("windows", "NetSentinel-Setup-Windows-x64.exe"),
+              ("linux_deb", "netsentinel-linux-amd64.deb"),
               ("macos_dmg", "NetSentinel-macOS.dmg"),
               ("macos_zip", "NetSentinel-macOS.zip"),
-              ("macos_arm64", "netsentinel-macos-arm64"),
-              ("macos_x86_64", "netsentinel-macos-x86_64"),
+              ("windows_cli", "netsentinel-cli-windows-x64.zip"),
+              ("linux_cli", "netsentinel-cli-linux-x64.tar.gz"),
+              ("macos_arm64_cli", "netsentinel-cli-macos-arm64.tar.gz"),
+              ("macos_x64_cli", "netsentinel-cli-macos-x64.tar.gz"),
           ]:
               if fname in digests:
                   artifacts[key] = {
@@ -238,13 +237,12 @@ jobs:
 
           artifact_dir = "release-artifacts"
           required = [
-              "NetSentinel-Windows-Setup.exe",
-              "NetSentinel.exe",
-              "netsentinel-windows-amd64.exe",
-              "NetSentinel-Linux-amd64.deb",
-              "netsentinel-linux-amd64",
-              "netsentinel-macos-arm64",
-              "netsentinel-macos-x86_64",
+              "NetSentinel-Setup-Windows-x64.exe",
+              "netsentinel-linux-amd64.deb",
+              "netsentinel-cli-windows-x64.zip",
+              "netsentinel-cli-linux-x64.tar.gz",
+              "netsentinel-cli-macos-arm64.tar.gz",
+              "netsentinel-cli-macos-x64.tar.gz",
           ]
           missing = [
               name for name in required
@@ -275,8 +273,37 @@ jobs:
           body: |
             ## NetSentinel ${{ github.ref_name }}
 
-            ### Release Notes & Platform Status
-            - **Windows (x64):** `NetSentinel-Windows-Setup.exe` (installer), `NetSentinel.exe` (portable GUI), `netsentinel-windows-amd64.exe` (standalone CLI). Live Defender Firewall enforcement requires Administrator privileges; standard user mode runs in safe simulation. Builds are currently **unsigned**.
-            - **Linux (`amd64`):** `NetSentinel-Linux-amd64.deb` (Debian/Ubuntu/Kali GUI + CLI package) and `netsentinel-linux-amd64` (standalone CLI). Live `nftables` enforcement requires `CAP_NET_ADMIN` / `root`.
-            - **macOS (`arm64` / `x86_64`):** `NetSentinel-macOS.dmg` (or `.zip`, Apple Silicon GUI), `netsentinel-macos-arm64`, and `netsentinel-macos-x86_64` (standalone CLIs). Builds are currently **unsigned and unnotarized**.
-            - **Integrity:** Verify all downloads against `SHA256SUMS`.
+            ### 1. GUI Downloads
+            | # | Platform | Architecture | Download | Notes |
+            |---|---|---|---|---|
+            | 1 | **Windows** | `x64` | [`NetSentinel-Setup-Windows-x64.exe`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/NetSentinel-Setup-Windows-x64.exe) | Installer with shortcuts, upgrade & uninstall (**unsigned**) |
+            | 2 | **Linux** | `amd64` (Debian/Ubuntu/Kali) | [`netsentinel-linux-amd64.deb`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/netsentinel-linux-amd64.deb) | Desktop launcher, systemd unit & isolated venv |
+            | 3 | **macOS** | `arm64` (Apple Silicon) | [`NetSentinel-macOS.dmg`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/NetSentinel-macOS.dmg) | Contains `NetSentinel.app` (**unsigned & unnotarized**) |
+
+            ### 2. Terminal CLI Downloads
+            | # | Platform | Architecture | Download |
+            |---|---|---|---|
+            | 4 | **Windows** | `x64` | [`netsentinel-cli-windows-x64.zip`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/netsentinel-cli-windows-x64.zip) |
+            | 5 | **Linux** | `x64` | [`netsentinel-cli-linux-x64.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/netsentinel-cli-linux-x64.tar.gz) |
+            | 6 | **macOS** | `arm64` (Apple Silicon) | [`netsentinel-cli-macos-arm64.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/netsentinel-cli-macos-arm64.tar.gz) |
+            | 7 | **macOS** | `x64` (`x86_64`) | [`netsentinel-cli-macos-x64.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/netsentinel-cli-macos-x64.tar.gz) |
+
+            ### 3. Source Code
+            8. **Source code (zip)** — GitHub-generated archive below
+            9. **Source code (tar.gz)** — GitHub-generated archive below
+
+            > *Note:* GitHub automatically sorts the raw **Assets** drawer alphabetically. Use the ordered links above to pick the right download.
+
+            ### Installation
+            - **Windows GUI:** Run `NetSentinel-Setup-Windows-x64.exe`. User data in `%APPDATA%\NetSentinel\` and `%LOCALAPPDATA%\NetSentinel\` is preserved across upgrades and uninstall.
+            - **Windows CLI:** Extract `netsentinel-cli-windows-x64.zip` and run `.\netsentinel.exe serve` (or `.\netsentinel.exe start` / `status` / `stop` / `dashboard` / `--help`).
+            - **Linux GUI (`.deb`):** `sudo apt install -y ./netsentinel-linux-amd64.deb && netsentinel doctor`
+            - **Linux CLI:** `tar -xzf netsentinel-cli-linux-x64.tar.gz && ./netsentinel-cli-linux-x64/netsentinel serve`
+            - **macOS GUI:** Open `NetSentinel-macOS.dmg` and drag `NetSentinel.app` to Applications. For unsigned builds, right-click → **Open**.
+            - **macOS CLI:** `tar -xzf netsentinel-cli-macos-<arch>.tar.gz && ./netsentinel-cli-macos-<arch>/netsentinel serve`
+
+            ### System Requirements, Security & Integrity
+            - **Requirements:** 64-bit OS (Windows 10/11, Debian/Ubuntu/Kali Linux, macOS 13+). No system Python installation required for packaged artifacts.
+            - **Privileges:** Read-only commands and UI launch work unprivileged. Live firewall enforcement requires Administrator (Windows), `CAP_NET_ADMIN` / `root` (Linux `nftables`), or `root` + `NETSENTINEL_MACOS_PF_ENABLE=1` (macOS `pf`). Standard user mode runs in safe simulation.
+            - **Checksums:** Verify downloads with `sha256sum -c SHA256SUMS` (Linux), `shasum -a 256 -c SHA256SUMS` (macOS), or `Get-FileHash <file> -Algorithm SHA256` (Windows PowerShell).
+            - **Known limitations:** Windows and macOS artifacts are currently **unsigned and unnotarized** unless signing credentials are supplied in CI.

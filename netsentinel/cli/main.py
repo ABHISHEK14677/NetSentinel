@@ -173,6 +173,56 @@ def status(ctx: click.Context, as_json: bool) -> None:
 
 
 @cli.command()
+@click.option("--foreground", is_flag=True, help="Run the server in the foreground instead of the background service.")
+@click.option("--host", default=None, help="Bind host address for foreground mode.")
+@click.option("--port", default=None, type=int, help="Bind TCP port for foreground mode.")
+@click.option("--open-browser", is_flag=True, default=False, help="Open the local dashboard in the default browser.")
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON (background mode).")
+@click.pass_context
+def start(
+    ctx: click.Context,
+    foreground: bool,
+    host: Optional[str],
+    port: Optional[int],
+    open_browser: bool,
+    as_json: bool,
+) -> None:
+    """Start NetSentinel (background service by default, or foreground with --foreground)."""
+    if foreground:
+        ctx.invoke(serve, host=host, port=port, open_browser=open_browser, reload=False)
+        return
+    ctx.invoke(service_start, as_json=as_json)
+
+
+@cli.command()
+@click.option("--json", "as_json", is_flag=True, help="Output machine-readable JSON.")
+@click.pass_context
+def stop(ctx: click.Context, as_json: bool) -> None:
+    """Gracefully stop the NetSentinel background service."""
+    ctx.invoke(service_stop, as_json=as_json)
+
+
+@cli.command()
+@click.option("--host", default=None, help="Host address of the running dashboard (default: 127.0.0.1).")
+@click.option("--port", default=None, type=int, help="TCP port of the running dashboard (default: 8000).")
+def dashboard(host: Optional[str], port: Optional[int]) -> None:
+    """Open the NetSentinel web dashboard in the default browser."""
+    import webbrowser
+    from netsentinel.service.lan_access import resolve_server_config
+
+    try:
+        cfg = resolve_server_config(cli_host=host, cli_port=port, default_host="127.0.0.1")
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    open_host = "127.0.0.1" if cfg["host"] in ("0.0.0.0", "::", "") else cfg["host"]
+    scheme = "https" if (settings.ssl_certfile and settings.ssl_keyfile) else "http"
+    url = f"{scheme}://{open_host}:{cfg['port']}"
+    console.print(f"[cyan]Opening NetSentinel Dashboard:[/cyan] {url}")
+    webbrowser.open(url)
+
+
+@cli.command()
 @click.option("--host", default=None, help="Bind host address (env: HOST / NETSENTINEL_HOST; default: 0.0.0.0).")
 @click.option("--port", default=None, type=int, help="Bind TCP port 1-65535 (env: PORT / NETSENTINEL_PORT; default: 8000).")
 @click.option("--open-browser", is_flag=True, default=False, help="Open the local dashboard in the default browser.")
