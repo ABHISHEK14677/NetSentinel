@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "netsentinel"
-version = "14.0.1"
+version = "14.0.2"
 description = "Cross-platform Network Intrusion Detection and Prevention System (NIDS/NIPS)"
 readme = "README.md"
 license = {text = "MIT"}
