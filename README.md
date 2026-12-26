@@ -117,7 +117,13 @@ Package install/upgrade/removal **never** flushes or alters unrelated `nftables`
 
 ### Linux / Kali / Ubuntu / Debian
 ```bash
-git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]" && netsentinel doctor && netsentinel ui
+git clone https://github.com/ABHISHEK14677/NetSentinel.git
+cd NetSentinel
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+netsentinel doctor
+netsentinel ui
 ```
 
 *OS prerequisites:* `python3 (>= 3.10)`, `python3-venv`, `python3-pip`, and optionally `nftables` for live Linux enforcement.
@@ -135,14 +141,12 @@ netsentinel ui
 
 *Prerequisites:* Python 3.10+ (`py` launcher or `python` on `PATH`). If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` or invoke `.\.venv\Scripts\netsentinel.exe` directly without activating.
 
-### Windows CMD (Command Prompt)
-```cmd
-git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && py -m venv .venv && call .venv\Scripts\activate.bat && python -m pip install -e ".[dev]" && netsentinel doctor && netsentinel ui
-```
-
 ### macOS Terminal
 ```bash
-git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && ./platforms/macos/install.sh && ./.venv/bin/netsentinel ui
+git clone https://github.com/ABHISHEK14677/NetSentinel.git
+cd NetSentinel
+./platforms/macos/install.sh
+./.venv/bin/netsentinel ui
 ```
 
 *Prerequisites:* macOS with Python 3.10+ (e.g., `brew install python@3.12`).
