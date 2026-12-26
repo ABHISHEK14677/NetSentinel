@@ -198,8 +198,37 @@ Key variables:
 
 ## 9. Dashboard and API Startup
 
-```bash
+**Windows (PowerShell):**
+
+```powershell
+# Activate the virtual environment first
+.\.venv\Scripts\Activate.ps1
 netsentinel serve --host 0.0.0.0 --port 8000
+
+# Or run directly without activating
+.\.venv\Scripts\netsentinel.exe serve --host 0.0.0.0 --port 8000
+```
+
+**Windows (Command Prompt):**
+
+```cmd
+:: Activate the virtual environment first
+.venv\Scripts\activate.bat
+netsentinel serve --host 0.0.0.0 --port 8000
+
+:: Or run directly without activating
+.venv\Scripts\netsentinel.exe serve --host 0.0.0.0 --port 8000
+```
+
+**Linux / macOS:**
+
+```bash
+# Activate the virtual environment first
+source .venv/bin/activate
+netsentinel serve --host 0.0.0.0 --port 8000
+
+# Or run directly without activating
+.venv/bin/netsentinel serve --host 0.0.0.0 --port 8000
 ```
 
 Open `http://127.0.0.1:8000` locally, or use the printed **Network URL** (e.g. `http://<LOCAL_LAN_IP>:8000`) to access the dashboard from another device on the same LAN. Prometheus metrics are exposed at `/metrics` and health status at `/health`.
