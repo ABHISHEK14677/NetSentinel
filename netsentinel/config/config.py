@@ -87,7 +87,7 @@ class GatewayMode(str, Enum):
 class Settings(BaseModel):
     # Deployment & Identity
     app_name: str = "NetSentinel"
-    version: str = "14.0.3"
+    version: str = "14.0.4"
     environment: str = os.getenv("NETSENTINEL_ENV", "production" if is_frozen() else "development").lower()
     platform: DeploymentPlatform = DeploymentPlatform.PC_WINDOWS if is_windows() else DeploymentPlatform.PC_KALI
     gateway_mode: GatewayMode = GatewayMode.PASSIVE_MONITOR
