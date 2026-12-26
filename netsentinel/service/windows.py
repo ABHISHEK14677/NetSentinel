@@ -150,9 +150,9 @@ class WindowsServiceManager(ServiceManager):
         bin_path = _resolve_executable()
         rc, out, err = self._run([
             "sc.exe", "create", SERVICE_NAME,
-            f"binPath= {bin_path}",
-            f"DisplayName= {DISPLAY_NAME}",
-            f"start= {start_type}",
+            "binPath=", bin_path,
+            "DisplayName=", DISPLAY_NAME,
+            "start=", start_type,
         ])
         if rc != 0 and "1073" not in (out + err):  # 1073 = already exists
             return ServiceOperationResult(

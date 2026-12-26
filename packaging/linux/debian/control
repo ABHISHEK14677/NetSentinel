@@ -10,4 +10,4 @@ Description: Cross-platform Network Intrusion Detection and Prevention System
  NetSentinel provides multi-factor threat detection, ML anomaly scoring,
  policy-controlled response modes, a FastAPI operations dashboard,
  HMAC-SHA256 tamper-evident audit logging, and scoped nftables enforcement.
-Homepage: https://github.com/abhi/NetSentinel
+Homepage: https://github.com/ABHISHEK14677/NetSentinel

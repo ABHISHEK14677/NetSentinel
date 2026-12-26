@@ -19,6 +19,11 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
   exit 1
 fi
 
+"$PYTHON_BIN" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" || {
+  echo "ERROR: Python 3.10+ is required." >&2
+  exit 1
+}
+
 if [[ ! -d ".venv" ]]; then
   "$PYTHON_BIN" -m venv .venv
 fi
@@ -26,7 +31,7 @@ fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e .
+python -m pip install -e ".[dev]"
 
 mkdir -p "$HOME/Library/Application Support/NetSentinel/config" \
          "$HOME/Library/Application Support/NetSentinel/data" \
@@ -38,4 +43,4 @@ fi
 
 echo "Running diagnostics..."
 netsentinel doctor || true
-echo "Installation complete. Start with: ./platforms/macos/start.sh"
+echo "Installation complete. Start with: ./.venv/bin/netsentinel ui  (or ./platforms/macos/start.sh)"

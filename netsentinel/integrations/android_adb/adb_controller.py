@@ -5,6 +5,7 @@ Enables automated threat generation, device identity extraction,
 and real-time verification of NetSentinel active protection and rollback.
 """
 
+import os
 import subprocess
 import shutil
 import re

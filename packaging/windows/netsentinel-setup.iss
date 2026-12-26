@@ -1,5 +1,5 @@
 ; NetSentinel Inno Setup Installer Script
-; Produces dist\NetSentinel-Setup.exe
+; Produces dist\NetSentinel-Windows-Setup.exe
 ; Build on Windows with: iscc /DAppVersion=14.0.0 packaging\windows\netsentinel-setup.iss
 
 #ifndef AppVersion
@@ -8,7 +8,7 @@
 
 #define AppName "NetSentinel"
 #define AppPublisher "NetSentinel Contributors"
-#define AppURL "https://github.com/abhi/NetSentinel"
+#define AppURL "https://github.com/ABHISHEK14677/NetSentinel"
 #define AppExeName "NetSentinel.exe"
 
 [Setup]
@@ -22,7 +22,7 @@ DefaultGroupName={#AppName}
 AllowNoIcons=yes
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\dist
-OutputBaseFilename=NetSentinel-Setup
+OutputBaseFilename=NetSentinel-Windows-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -43,18 +43,19 @@ Name: "desktopicon"; Description: "Create a desktop shortcut for NetSentinel Das
 
 [Files]
 Source: "..\..\dist\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\dist\netsentinel-windows-amd64.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\.env.example"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\docs\WINDOWS.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\NetSentinel UI"; Filename: "{app}\{#AppExeName}"; Parameters: "ui"; WorkingDir: "{app}"
-Name: "{group}\NetSentinel CLI (PowerShell)"; Filename: "powershell.exe"; Parameters: "-NoExit -Command ""& '{app}\{#AppExeName}' --help"""; WorkingDir: "{app}"
-Name: "{group}\NetSentinel Server (0.0.0.0:8000)"; Filename: "{app}\{#AppExeName}"; Parameters: "serve --host 0.0.0.0 --port 8000"; WorkingDir: "{app}"
-Name: "{group}\NetSentinel Doctor Diagnostics"; Filename: "powershell.exe"; Parameters: "-NoExit -Command ""& '{app}\{#AppExeName}' doctor"""; WorkingDir: "{app}"
+Name: "{group}\NetSentinel UI"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"
+Name: "{group}\NetSentinel CLI (PowerShell)"; Filename: "powershell.exe"; Parameters: "-NoExit -Command ""& '{app}\netsentinel-windows-amd64.exe' --help"""; WorkingDir: "{app}"
+Name: "{group}\NetSentinel Server (0.0.0.0:8000)"; Filename: "{app}\netsentinel-windows-amd64.exe"; Parameters: "serve --host 0.0.0.0 --port 8000"; WorkingDir: "{app}"
+Name: "{group}\NetSentinel Doctor Diagnostics"; Filename: "powershell.exe"; Parameters: "-NoExit -Command ""& '{app}\netsentinel-windows-amd64.exe' doctor"""; WorkingDir: "{app}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\NetSentinel UI"; Filename: "{app}\{#AppExeName}"; Parameters: "ui"; Tasks: desktopicon
+Name: "{autodesktop}\NetSentinel UI"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Registry]
 ; Add {app} to user PATH when selected; user data (%APPDATA%\NetSentinel and %LOCALAPPDATA%\NetSentinel) is preserved across upgrades/uninstalls

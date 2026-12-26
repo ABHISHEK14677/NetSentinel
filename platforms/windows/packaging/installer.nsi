@@ -8,7 +8,7 @@
 !define PRODUCT_VERSION "14.0.0.0"
 !define PRODUCT_DISPLAY_VERSION "14.0.0"
 !define PRODUCT_PUBLISHER "NetSentinel Security"
-!define PRODUCT_WEB_SITE "https://github.com/netsentinel"
+!define PRODUCT_WEB_SITE "https://github.com/ABHISHEK14677/NetSentinel"
 !define PRODUCT_EXE "NetSentinel.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
 

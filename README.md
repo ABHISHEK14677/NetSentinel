@@ -32,40 +32,76 @@ flowchart TD
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architectural details.
 
-## 3. Supported Operating Systems & Release Artifacts
+## 3. Download NetSentinel
 
-| Platform | Target Environments | Distribution Artifact | Firewall Adapter |
+Download prebuilt software directly from **[GitHub Releases](https://github.com/ABHISHEK14677/NetSentinel/releases)** (no repository cloning required once a tagged release is published).
+
+### GUI Software (Desktop / Installer)
+
+| Platform | Architecture | Release Asset | Notes |
 |---|---|---|---|
-| **Windows** | Windows 10 / 11 (x64) | `NetSentinel-Setup.exe`, `NetSentinel.exe` | `WindowsDefenderAdapter` (`NetSecurity`) |
-| **Linux** | Debian, Ubuntu, Kali Linux (`amd64`) | `netsentinel_<version>_amd64.deb` | `LinuxNftablesAdapter` (`nftables`) |
-| **macOS** | macOS (`arm64` / `x86_64`) | `netsentinel-<version>-macos-<arch>.tar.gz` / `pip` | `MacOSFirewallAdapter` (`pfctl` inspection / opt-in anchor) |
-| **Dev / CI** | Cross-platform | Source / `pip install -e .` | `SimulatorFirewallAdapter` |
+| **Windows** | x64 (`amd64`) | `NetSentinel-Windows-Setup.exe` | Installer with Start Menu & optional Desktop shortcuts, upgrade & uninstall support. **Unsigned.** |
+| **Windows** | x64 (`amd64`) | `NetSentinel.exe` | Portable GUI executable (no Python install required). **Unsigned.** |
+| **Linux** | `amd64` (Debian / Ubuntu / Kali) | `NetSentinel-Linux-amd64.deb` | System package with desktop launcher, systemd unit & isolated venv. |
+| **macOS** | Apple Silicon (`arm64`) | `NetSentinel-macOS.dmg` (or `.zip`) | Desktop `.app` bundle. **Unsigned & unnotarized** unless Apple signing secrets are configured in CI. |
+
+### Standalone CLI Binaries
+
+| Platform | Architecture | Release Asset |
+|---|---|---|
+| **Windows** | x64 (`amd64`) | `netsentinel-windows-amd64.exe` |
+| **Linux** | `amd64` | `netsentinel-linux-amd64` |
+| **macOS** | Apple Silicon (`arm64`) | `netsentinel-macos-arm64` |
+| **macOS** | Intel (`x86_64`) | `netsentinel-macos-x86_64` |
+
+### Integrity Verification
+
+Every GitHub Release includes a unified **`SHA256SUMS`** file covering all published assets:
+
+```bash
+# Linux / macOS
+sha256sum -c SHA256SUMS          # Linux
+shasum -a 256 -c SHA256SUMS      # macOS
+```
+
+```powershell
+# Windows PowerShell
+Get-FileHash .\NetSentinel-Windows-Setup.exe -Algorithm SHA256
+```
 
 Detailed platform guides: [docs/WINDOWS.md](docs/WINDOWS.md) | [docs/LINUX.md](docs/LINUX.md) | [docs/MACOS.md](docs/MACOS.md) | [docs/CLI.md](docs/CLI.md)
 
-## 4. Windows `.exe` Installation
+## 4. Windows Installation & Build
 
-**One-command clone, build, install & launch (Windows PowerShell):**
+- **Recommended (Installer):** Download `NetSentinel-Windows-Setup.exe` from [Releases](https://github.com/ABHISHEK14677/NetSentinel/releases) and run it. Upgrades preserve `%APPDATA%\NetSentinel\` and `%LOCALAPPDATA%\NetSentinel\`.
+- **Portable GUI:** Download and launch `NetSentinel.exe`.
+- **Standalone CLI:** Download `netsentinel-windows-amd64.exe` and run `.\netsentinel-windows-amd64.exe doctor` or `.\netsentinel-windows-amd64.exe serve`.
+- **Build from source (PowerShell):**
 
 ```powershell
-git clone https://github.com/ABHISHEK14677/NetSentinel.git; cd NetSentinel; .\scripts\build_windows.ps1; if (Test-Path .\dist\NetSentinel-Setup.exe) { Start-Process .\dist\NetSentinel-Setup.exe -Wait }; .\dist\NetSentinel.exe doctor; .\dist\NetSentinel.exe ui
+git clone https://github.com/ABHISHEK14677/NetSentinel.git
+cd NetSentinel
+.\scripts\build_windows.ps1
 ```
 
-Package layout:
-- **Installer (`NetSentinel-Setup.exe`):** Installs `NetSentinel.exe` into `%LOCALAPPDATA%\Programs\NetSentinel`, adds Start Menu & optional Desktop shortcuts (`NetSentinel UI`, `NetSentinel Server`, `NetSentinel CLI`, `NetSentinel Doctor Diagnostics`), and optionally adds `NetSentinel.exe` to user `PATH`.
-- **Portable (`NetSentinel.exe`):** Standalone executable that runs without a manually installed Python runtime (`NetSentinel.exe --help`, `NetSentinel.exe ui`, `NetSentinel.exe serve`).
+Package layout & safeguards:
 - **Configuration (preserved on upgrade/uninstall):** `%APPDATA%\NetSentinel\`
 - **Persistent data, evidence & logs (preserved on upgrade/uninstall):** `%LOCALAPPDATA%\NetSentinel\`
-- **Privileges:** Normal-user read-only CLI commands and UI launch work without elevation; live Windows Defender Firewall rule changes (`NetSentinel Managed Rules`) require Administrator privileges.
-
-Installer/uninstaller **never** disables Windows Defender globally or removes unrelated firewall rules.
+- **Privileges:** Read-only CLI commands and UI launch work without elevation; live Windows Defender Firewall rule changes (`NetSentinel Managed Rules`) require Administrator privileges. Standard user sessions safely fall back to simulated mode.
+- Installer/uninstaller **never** disables Windows Defender globally or removes unrelated firewall rules.
 
 ## 5. Linux `.deb` Installation
 
-**One-command clone, build, install & launch (Debian / Ubuntu / Kali Linux):**
+- **Recommended:** Download `NetSentinel-Linux-amd64.deb` from [Releases](https://github.com/ABHISHEK14677/NetSentinel/releases) and install:
 
 ```bash
-git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && bash scripts/build_deb.sh && sudo apt update && sudo apt install -y ./dist/netsentinel_14.0.0_amd64.deb && netsentinel doctor && netsentinel ui
+sudo apt update && sudo apt install -y ./NetSentinel-Linux-amd64.deb && netsentinel doctor && netsentinel ui
+```
+
+- **Build from source (Debian / Ubuntu / Kali Linux):**
+
+```bash
+git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && bash scripts/build_deb.sh && sudo apt install -y ./dist/NetSentinel-Linux-amd64.deb && netsentinel doctor && netsentinel ui
 ```
 
 Package layout:
@@ -77,22 +113,41 @@ Package layout:
 
 Package install/upgrade/removal **never** flushes or alters unrelated `nftables` rules.
 
-## 6. Terminal Installation (Windows, Linux, macOS)
+## 6. Terminal Installation (Optional Developer Workflow)
 
-### Linux / Kali / Ubuntu / Debian (One-Command Setup)
+### Linux / Kali / Ubuntu / Debian
 ```bash
 git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]" && netsentinel doctor && netsentinel ui
 ```
 
-### Windows PowerShell (One-Command Setup)
+*OS prerequisites:* `python3 (>= 3.10)`, `python3-venv`, `python3-pip`, and optionally `nftables` for live Linux enforcement.
+
+### Windows PowerShell
 ```powershell
-git clone https://github.com/ABHISHEK14677/NetSentinel.git; cd NetSentinel; py -m venv .venv; .\.venv\Scripts\Activate.ps1; python -m pip install -e ".[dev]"; netsentinel doctor; netsentinel ui
+git clone https://github.com/ABHISHEK14677/NetSentinel.git
+cd NetSentinel
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+netsentinel doctor
+netsentinel ui
 ```
 
-### macOS Terminal (One-Command Setup)
+*Prerequisites:* Python 3.10+ (`py` launcher or `python` on `PATH`). If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` or invoke `.\.venv\Scripts\netsentinel.exe` directly without activating.
+
+### Windows CMD (Command Prompt)
+```cmd
+git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && py -m venv .venv && call .venv\Scripts\activate.bat && python -m pip install -e ".[dev]" && netsentinel doctor && netsentinel ui
+```
+
+### macOS Terminal
 ```bash
 git clone https://github.com/ABHISHEK14677/NetSentinel.git && cd NetSentinel && ./platforms/macos/install.sh && ./.venv/bin/netsentinel ui
 ```
+
+*Prerequisites:* macOS with Python 3.10+ (e.g., `brew install python@3.12`).
+
+> **Note:** On macOS, release `.dmg`/`.zip` apps are **unsigned and unnotarized** unless Apple Developer signing credentials are supplied in CI. To run an unsigned local build, right-click `NetSentinel.app` and choose **Open** (or inspect Gatekeeper status).
 
 ## 7. CLI Command Reference
 

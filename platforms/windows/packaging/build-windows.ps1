@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $WinDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RepoRoot = Split-Path -Parent $WinDir
+$RepoRoot = (Resolve-Path (Join-Path $WinDir "..\..\..")).Path
 $DistDir = Join-Path $WinDir "dist"
 $BuildDir = Join-Path $WinDir "build"
 
@@ -33,12 +33,12 @@ Push-Location $RepoRoot
 try {
     # 1. Validate repository
     $RequiredFiles = @(
-        "main.py",
-        "desktop\app.py",
-        "config\config.py",
-        "dashboard\templates\index.html",
-        "windows\netsentinel.spec",
-        "windows\installer.nsi"
+        "netsentinel\main.py",
+        "netsentinel\desktop\app.py",
+        "netsentinel\config\config.py",
+        "web\templates\index.html",
+        "platforms\windows\packaging\netsentinel.spec",
+        "platforms\windows\packaging\installer.nsi"
     )
     foreach ($f in $RequiredFiles) {
         if (-not (Test-Path $f)) {
@@ -52,7 +52,7 @@ try {
     Write-Host "[2/7] Using Python: $PythonExe" -ForegroundColor Green
     if ($InstallDeps) {
         & $PythonExe -m pip install --upgrade pip
-        & $PythonExe -m pip install -r (Join-Path $RepoRoot "requirements-windows.txt")
+        & $PythonExe -m pip install -e ".[windows]" pyinstaller
     }
 
     # 3. Run automated tests

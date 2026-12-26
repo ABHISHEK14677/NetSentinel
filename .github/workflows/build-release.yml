@@ -6,6 +6,9 @@ on:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test-gate:
     name: Pre-Release Test Gate
@@ -24,7 +27,7 @@ jobs:
           pytest -v
 
   build-linux-deb:
-    name: Build Linux .deb (amd64)
+    name: Build Linux GUI (.deb)
     needs: test-gate
     runs-on: ubuntu-latest
     steps:
@@ -32,18 +35,42 @@ jobs:
       - name: Build and verify .deb
         run: |
           bash scripts/build_deb.sh
-          dpkg-deb --info dist/netsentinel_*_amd64.deb
-          dpkg-deb --contents dist/netsentinel_*_amd64.deb
+          test -s dist/NetSentinel-Linux-amd64.deb
+          dpkg-deb --info dist/NetSentinel-Linux-amd64.deb
+          dpkg-deb --contents dist/NetSentinel-Linux-amd64.deb
+          (cd dist && sha256sum -c NetSentinel-Linux-amd64.deb.sha256)
       - name: Upload Linux .deb artifact
         uses: actions/upload-artifact@v4
         with:
           name: netsentinel-linux-deb
           path: |
-            dist/netsentinel_*_amd64.deb
-            dist/netsentinel_*_amd64.deb.sha256
+            dist/NetSentinel-Linux-amd64.deb
+            dist/NetSentinel-Linux-amd64.deb.sha256
+
+  build-linux-cli:
+    name: Build Linux CLI (amd64)
+    needs: test-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build and smoke-test Linux CLI binary
+        run: |
+          bash scripts/build_linux_cli.sh
+          test -s dist/netsentinel-linux-amd64
+          (cd dist && sha256sum -c netsentinel-linux-amd64.sha256)
+      - name: Upload Linux CLI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netsentinel-linux-cli
+          path: |
+            dist/netsentinel-linux-amd64
+            dist/netsentinel-linux-amd64.sha256
 
   build-windows:
-    name: Build Windows NetSentinel.exe & NetSentinel-Setup.exe
+    name: Build Windows GUI & CLI (amd64)
     needs: test-gate
     runs-on: windows-latest
     steps:
@@ -51,47 +78,71 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install Inno Setup
-        run: choco install innosetup -y
-      - name: Build Windows executables
+      - name: Install NSIS
+        run: choco install nsis -y
+      - name: Build and smoke-test Windows artifacts
         shell: pwsh
-        run: ./scripts/build_windows.ps1
+        run: |
+          ./scripts/build_windows.ps1
+          foreach ($f in @("dist/NetSentinel-Windows-Setup.exe", "dist/NetSentinel.exe", "dist/netsentinel-windows-amd64.exe")) {
+            if (-not (Test-Path $f) -or (Get-Item $f).Length -eq 0) {
+              throw "Missing or empty Windows artifact: $f"
+            }
+          }
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: netsentinel-windows
           path: |
+            dist/NetSentinel-Windows-Setup.exe
+            dist/NetSentinel-Windows-Setup.exe.sha256
             dist/NetSentinel.exe
             dist/NetSentinel.exe.sha256
-            dist/NetSentinel-Setup.exe
-            dist/NetSentinel-Setup.exe.sha256
+            dist/netsentinel-windows-amd64.exe
+            dist/netsentinel-windows-amd64.exe.sha256
 
   build-macos:
-    name: Build macOS CLI Bundle (${{ matrix.os }})
+    name: Build macOS GUI & CLI (${{ matrix.os }})
     needs: test-gate
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-14, macos-13]
+        include:
+          - os: macos-14
+            arch: arm64
+            build_gui: "1"
+          - os: macos-13
+            arch: x86_64
+            build_gui: "0"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build macOS CLI
-        run: bash scripts/build_macos.sh
-      - name: Upload macOS artifact
+      - name: Build and smoke-test macOS artifacts
+        env:
+          BUILD_MACOS_GUI: ${{ matrix.build_gui }}
+        run: |
+          bash scripts/build_macos.sh
+          test -s "dist/netsentinel-macos-${{ matrix.arch }}"
+          (cd dist && shasum -a 256 -c "netsentinel-macos-${{ matrix.arch }}.sha256")
+      - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: netsentinel-macos-${{ matrix.os }}
+          name: netsentinel-macos-${{ matrix.arch }}
           path: |
-            dist/netsentinel-*-macos-*.tar.gz
-            dist/netsentinel-*-macos-*.tar.gz.sha256
+            dist/netsentinel-macos-${{ matrix.arch }}
+            dist/netsentinel-macos-${{ matrix.arch }}.sha256
+            dist/NetSentinel-macOS.dmg
+            dist/NetSentinel-macOS.dmg.sha256
+            dist/NetSentinel-macOS.zip
+            dist/NetSentinel-macOS.zip.sha256
 
   publish-release:
-    name: Generate manifest.json & Publish GitHub Release
+    name: Generate SHA256SUMS, manifest.json & Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-linux-deb, build-windows, build-macos]
+    needs: [build-linux-deb, build-linux-cli, build-windows, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -102,41 +153,62 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Generate manifest.json
+      - name: Generate unified SHA256SUMS and manifest.json
         env:
           TAG_NAME: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import glob, json, os
+          import glob, hashlib, json, os
 
           tag = os.environ["TAG_NAME"]
           version = tag.lstrip("vV")
           repo = os.environ["REPO"]
           base_url = f"https://github.com/{repo}/releases/download/{tag}"
 
-          def read_sha(pattern):
-              matches = sorted(glob.glob(f"release-artifacts/{pattern}"))
-              if not matches:
-                  return None, None
-              sha_file = matches[0]
-              artifact_name = os.path.basename(sha_file).removesuffix(".sha256")
-              with open(sha_file, "r", encoding="utf-8") as fh:
-                  digest = fh.read().strip().split()[0].lower()
-              return artifact_name, digest
+          artifact_dir = "release-artifacts"
+          asset_files = sorted(
+              f for f in os.listdir(artifact_dir)
+              if os.path.isfile(os.path.join(artifact_dir, f))
+              and not f.endswith(".sha256")
+              and f not in ("SHA256SUMS", "manifest.json")
+          )
+
+          checksum_lines = []
+          digests = {}
+          for fname in asset_files:
+              fpath = os.path.join(artifact_dir, fname)
+              h = hashlib.sha256()
+              with open(fpath, "rb") as fh:
+                  for chunk in iter(lambda: fh.read(65536), b""):
+                      h.update(chunk)
+              digest = h.hexdigest().lower()
+              digests[fname] = digest
+              checksum_lines.append(f"{digest}  {fname}")
+
+          with open(os.path.join(artifact_dir, "SHA256SUMS"), "w", encoding="utf-8") as fh:
+              fh.write("\n".join(checksum_lines) + "\n")
+
+          # Remove individual .sha256 files so release assets stay clean
+          for extra in glob.glob(os.path.join(artifact_dir, "*.sha256")):
+              os.remove(extra)
 
           artifacts = {}
-          for key, pat in [
-              ("windows", "NetSentinel-Setup.exe.sha256"),
-              ("linux_deb", "netsentinel_*_amd64.deb.sha256"),
-              ("macos_arm64", "netsentinel-*-macos-arm64.tar.gz.sha256"),
-              ("macos_x86_64", "netsentinel-*-macos-x86_64.tar.gz.sha256"),
+          for key, fname in [
+              ("windows", "NetSentinel-Windows-Setup.exe"),
+              ("windows_portable", "NetSentinel.exe"),
+              ("windows_cli", "netsentinel-windows-amd64.exe"),
+              ("linux_deb", "NetSentinel-Linux-amd64.deb"),
+              ("linux_cli", "netsentinel-linux-amd64"),
+              ("macos_dmg", "NetSentinel-macOS.dmg"),
+              ("macos_zip", "NetSentinel-macOS.zip"),
+              ("macos_arm64", "netsentinel-macos-arm64"),
+              ("macos_x86_64", "netsentinel-macos-x86_64"),
           ]:
-              name, digest = read_sha(pat)
-              if name and digest:
+              if fname in digests:
                   artifacts[key] = {
-                      "download_url": f"{base_url}/{name}",
-                      "sha256": digest,
+                      "download_url": f"{base_url}/{fname}",
+                      "sha256": digests[fname],
                   }
 
           primary = artifacts.get("windows") or artifacts.get("linux_deb") or {}
@@ -148,13 +220,27 @@ jobs:
               "release_notes": f"NetSentinel {tag} automated release.",
               "artifacts": artifacts,
           }
-          with open("release-artifacts/manifest.json", "w", encoding="utf-8") as fh:
+          with open(os.path.join(artifact_dir, "manifest.json"), "w", encoding="utf-8") as fh:
               json.dump(manifest, fh, indent=2)
-          print(json.dumps(manifest, indent=2))
+
+          print("Published release assets:")
+          for line in checksum_lines:
+              print(" ", line)
           PY
+
+      - name: Verify unified SHA256SUMS
+        run: (cd release-artifacts && sha256sum -c SHA256SUMS)
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: release-artifacts/*
           generate_release_notes: true
+          body: |
+            ## NetSentinel ${{ github.ref_name }}
+
+            ### Release Notes & Platform Status
+            - **Windows (x64):** `NetSentinel-Windows-Setup.exe` (installer), `NetSentinel.exe` (portable GUI), `netsentinel-windows-amd64.exe` (standalone CLI). Live Defender Firewall enforcement requires Administrator privileges; standard user mode runs in safe simulation. Builds are currently **unsigned**.
+            - **Linux (`amd64`):** `NetSentinel-Linux-amd64.deb` (Debian/Ubuntu/Kali GUI + CLI package) and `netsentinel-linux-amd64` (standalone CLI). Live `nftables` enforcement requires `CAP_NET_ADMIN` / `root`.
+            - **macOS (`arm64` / `x86_64`):** `NetSentinel-macOS.dmg` (or `.zip`, Apple Silicon GUI), `netsentinel-macos-arm64`, and `netsentinel-macos-x86_64` (standalone CLIs). Builds are currently **unsigned and unnotarized**.
+            - **Integrity:** Verify all downloads against `SHA256SUMS`.

@@ -10,21 +10,63 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 ARCH="$(uname -m)"
-VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+BUILD_GUI="${BUILD_MACOS_GUI:-1}"
 
 python3 -m pip install --upgrade pip
-python3 -m pip install -e . pyinstaller
+python3 -m pip install -e . pillow pyinstaller
 
-pyinstaller --clean --noconfirm packaging/macos/netsentinel.spec
+# 1. Build standalone macOS CLI binary
+python3 -m PyInstaller --clean --noconfirm packaging/macos/netsentinel.spec
 
 if [[ ! -x "dist/netsentinel" ]]; then
   echo "ERROR: dist/netsentinel was not produced." >&2
   exit 1
 fi
 
-./dist/netsentinel version --json
+CLI_OUT="dist/netsentinel-macos-${ARCH}"
+cp -f "dist/netsentinel" "$CLI_OUT"
+chmod 0755 "$CLI_OUT"
 
-ARCHIVE="dist/netsentinel-${VERSION}-macos-${ARCH}.tar.gz"
-tar -C dist -czf "$ARCHIVE" netsentinel
-shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
-echo "Built macOS CLI bundle: ${ARCHIVE}"
+# Smoke test CLI binary with isolated temp directories
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+export NETSENTINEL_DATA_DIR="${TMP_DIR}/data"
+export NETSENTINEL_CONFIG_DIR="${TMP_DIR}/config"
+export NETSENTINEL_LOGS_DIR="${TMP_DIR}/logs"
+export NETSENTINEL_EVIDENCE_DIR="${TMP_DIR}/evidence"
+export NETSENTINEL_UPDATES_DIR="${TMP_DIR}/updates"
+export NETSENTINEL_DB_PATH="${TMP_DIR}/data/netsentinel.db"
+export NETSENTINEL_FIREWALL_BACKEND="simulator"
+
+"$CLI_OUT" version --json
+"$CLI_OUT" status --json
+"$CLI_OUT" health --json
+"$CLI_OUT" doctor --json
+"$CLI_OUT" audit verify --json
+
+(cd dist && shasum -a 256 "netsentinel-macos-${ARCH}" > "netsentinel-macos-${ARCH}.sha256")
+echo "Built and smoke-tested macOS CLI binary: ${CLI_OUT}"
+
+# 2. Build macOS GUI (.app packaged into .dmg, falling back to .zip)
+if [[ "$BUILD_GUI" == "1" ]]; then
+  python3 -m PyInstaller --clean --noconfirm packaging/macos/netsentinel-gui.spec
+
+  if [[ ! -d "dist/NetSentinel.app" ]]; then
+    echo "ERROR: dist/NetSentinel.app was not produced." >&2
+    exit 1
+  fi
+
+  DMG_OUT="dist/NetSentinel-macOS.dmg"
+  ZIP_OUT="dist/NetSentinel-macOS.zip"
+  rm -f "$DMG_OUT" "$ZIP_OUT"
+
+  if hdiutil create -volname "NetSentinel" -srcfolder "dist/NetSentinel.app" -ov -format UDZO "$DMG_OUT"; then
+    (cd dist && shasum -a 256 "NetSentinel-macOS.dmg" > "NetSentinel-macOS.dmg.sha256")
+    echo "Built macOS GUI DMG: ${DMG_OUT} (unsigned, unnotarized)"
+  else
+    echo "WARNING: hdiutil DMG creation failed; falling back to ZIP archive." >&2
+    ditto -c -k --sequesterRsrc --keepParent "dist/NetSentinel.app" "$ZIP_OUT"
+    (cd dist && shasum -a 256 "NetSentinel-macOS.zip" > "NetSentinel-macOS.zip.sha256")
+    echo "Built macOS GUI ZIP: ${ZIP_OUT} (unsigned, unnotarized)"
+  fi
+fi

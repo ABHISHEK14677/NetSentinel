@@ -160,11 +160,15 @@ def get_system_health() -> Dict[str, Any]:
     ram_used_mb: float = ram.used / 1024 / 1024
     ram_percent: float = ram.percent
 
-    # --- Disk (project root filesystem) ------------------------------------
-    project_root = os.path.abspath(
-        os.getenv("NETSENTINEL_ROOT", os.path.dirname(os.path.dirname(__file__)))
-    )
-    disk = psutil.disk_usage(project_root)
+    # --- Disk (app data / project root filesystem) -------------------------
+    from netsentinel.config.app_paths import get_app_data_dir
+
+    disk_path = os.getenv("NETSENTINEL_ROOT") or get_app_data_dir()
+    if not os.path.exists(disk_path):
+        disk_path = os.path.expanduser("~")
+    if not os.path.exists(disk_path):
+        disk_path = os.path.abspath(os.sep)
+    disk = psutil.disk_usage(disk_path)
     disk_total_gb: float = disk.total / 1024 / 1024 / 1024
     disk_used_gb: float = disk.used / 1024 / 1024 / 1024
     disk_percent: float = disk.percent

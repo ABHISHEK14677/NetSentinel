@@ -1,48 +1,47 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
+from PyInstaller.utils.hooks import collect_submodules
 
-ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+ROOT = os.path.abspath(os.path.join(SPECPATH, "..", "..", ".."))
+ICON_PATH = os.path.join(SPECPATH, "assets", "netsentinel.png")
 
 datas = [
-    (os.path.join(ROOT, "dashboard", "templates"), os.path.join("dashboard", "templates")),
-    (os.path.join(ROOT, "dashboard", "static"), os.path.join("dashboard", "static")),
-    (os.path.join(ROOT, "linux", "assets", "netsentinel.png"), os.path.join("linux", "assets")),
+    (os.path.join(ROOT, "web", "templates"), os.path.join("web", "templates")),
+    (os.path.join(ROOT, "web", "static"), os.path.join("web", "static")),
 ]
+if os.path.exists(ICON_PATH):
+    datas.append((ICON_PATH, os.path.join("platforms", "linux", "packaging", "assets")))
 
-hiddenimports = [
-    "uvicorn.logging",
-    "uvicorn.loops",
-    "uvicorn.loops.auto",
-    "uvicorn.protocols",
-    "uvicorn.protocols.http",
-    "uvicorn.protocols.http.auto",
-    "uvicorn.protocols.websockets",
-    "uvicorn.protocols.websockets.auto",
-    "uvicorn.lifespan",
-    "uvicorn.lifespan.on",
-    "sqlalchemy.sql.default_comparator",
-    "api.routes",
-    "api.auth",
-    "api.health",
-    "config.config",
-    "config.app_paths",
-    "config.user_config",
-    "database.db_service",
-    "database.models",
-    "response.linux_firewall",
-    "response.response_engine",
-    "response.response_verifier",
-    "response.rollback_manager",
-    "response.reconciliation",
-    "response.evidence_collector",
-    "threat_engine.ml_engine",
-    "threat_engine.packet_capture",
-    "threat_engine.feature_extractor",
-    "desktop.app",
-]
+hiddenimports = (
+    collect_submodules("netsentinel")
+    + [
+        "uvicorn.logging",
+        "uvicorn.loops",
+        "uvicorn.loops.auto",
+        "uvicorn.protocols",
+        "uvicorn.protocols.http",
+        "uvicorn.protocols.http.auto",
+        "uvicorn.protocols.websockets",
+        "uvicorn.protocols.websockets.auto",
+        "uvicorn.lifespan",
+        "uvicorn.lifespan.on",
+        "uvicorn.lifespan.off",
+        "sqlalchemy.sql.default_comparator",
+        "sklearn.ensemble._iforest",
+        "sklearn.utils._typedefs",
+        "sklearn.neighbors._partition_nodes",
+        "psutil",
+        "qrcode",
+        "qrcode.image.pil",
+        "qrcode.image.svg",
+        "PIL",
+        "PIL.Image",
+        "python_multipart",
+    ]
+)
 
 a = Analysis(
-    [os.path.join(ROOT, "desktop", "app.py")],
+    [os.path.join(ROOT, "netsentinel", "desktop", "app.py")],
     pathex=[ROOT],
     binaries=[],
     datas=datas,

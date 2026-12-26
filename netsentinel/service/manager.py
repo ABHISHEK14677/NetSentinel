@@ -76,7 +76,7 @@ def _assess_protection_health() -> Dict[str, Any]:
         detail = f"Firewall enforcement unavailable on {caps.backend_name}: {warn_txt}"
     elif fw_simulated:
         health = "degraded"
-        detail = "Running with SimulatorFirewallAdapter (no live OS firewall rules modified)."
+        detail = f"Running with {caps.backend_name} in simulated mode (no live OS firewall rules modified)."
     elif not cfg_check["valid"]:
         health = "degraded"
         detail = "; ".join(cfg_check["warnings"])

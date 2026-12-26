@@ -64,9 +64,9 @@ install -m 0755 packaging/linux/debian/prerm "${PKG_ROOT}/DEBIAN/prerm"
 install -m 0755 packaging/linux/debian/postrm "${PKG_ROOT}/DEBIAN/postrm"
 
 mkdir -p dist
-DEB_OUT="dist/${PKG_NAME}.deb"
+DEB_OUT="dist/NetSentinel-Linux-${ARCH}.deb"
 dpkg-deb --build --root-owner-group "${PKG_ROOT}" "${DEB_OUT}"
-sha256sum "${DEB_OUT}" > "${DEB_OUT}.sha256"
+(cd dist && sha256sum "$(basename "${DEB_OUT}")" > "$(basename "${DEB_OUT}").sha256")
 
 echo "Built Debian package: ${DEB_OUT}"
 dpkg-deb --info "${DEB_OUT}"

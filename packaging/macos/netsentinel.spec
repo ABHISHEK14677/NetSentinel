@@ -2,7 +2,7 @@
 """
 PyInstaller specification for macOS NetSentinel CLI binary.
 Must be built on a macOS runner (Apple Silicon arm64 or Intel x86_64):
-    pyinstaller --clean --noconfirm packaging/macos/netsentinel.spec
+    python3 -m PyInstaller --clean --noconfirm packaging/macos/netsentinel.spec
 """
 
 import os
@@ -20,14 +20,27 @@ hiddenimports = (
     collect_submodules("netsentinel")
     + [
         "uvicorn.logging",
+        "uvicorn.loops",
         "uvicorn.loops.auto",
+        "uvicorn.protocols",
+        "uvicorn.protocols.http",
         "uvicorn.protocols.http.auto",
+        "uvicorn.protocols.websockets",
         "uvicorn.protocols.websockets.auto",
+        "uvicorn.lifespan",
         "uvicorn.lifespan.on",
+        "uvicorn.lifespan.off",
         "sqlalchemy.sql.default_comparator",
         "sklearn.ensemble._iforest",
         "sklearn.utils._typedefs",
         "sklearn.neighbors._partition_nodes",
+        "psutil",
+        "qrcode",
+        "qrcode.image.pil",
+        "qrcode.image.svg",
+        "PIL",
+        "PIL.Image",
+        "python_multipart",
     ]
 )
 

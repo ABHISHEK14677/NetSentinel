@@ -7,6 +7,7 @@ and hosts the Security Console in a native Windows desktop window.
 
 import argparse
 import ctypes
+from ctypes import wintypes
 import logging
 import os
 import shutil
@@ -35,6 +36,12 @@ def configure_desktop_logging() -> logging.Logger:
     """Configure rotating file logging (and console logging when attached)."""
     ensure_runtime_dirs()
     log_path = os.path.join(get_logs_dir(), "netsentinel_desktop.log")
+    # In PyInstaller console=False (Windows GUI) builds, sys.stdout/sys.stderr are None.
+    # Redirecting them to devnull prevents uvicorn/click/print from crashing on .isatty()/.write().
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.INFO)
 
@@ -97,13 +104,21 @@ class SingleInstanceGuard:
     def acquire(self) -> bool:
         if is_windows():
             try:
-                kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+                kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+                kernel32.CreateMutexW.restype = wintypes.HANDLE
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.restype = wintypes.BOOL
+                ctypes.set_last_error(0)
                 handle = kernel32.CreateMutexW(None, False, self.name)
-                last_err = kernel32.GetLastError()
-                self._mutex_handle = handle
-                if last_err == 183:  # ERROR_ALREADY_EXISTS
+                last_err = ctypes.get_last_error()
+                if not handle:
                     return False
-                return bool(handle)
+                if last_err == 183:  # ERROR_ALREADY_EXISTS
+                    kernel32.CloseHandle(handle)
+                    return False
+                self._mutex_handle = handle
+                return True
             except Exception:
                 pass
 
@@ -126,7 +141,10 @@ class SingleInstanceGuard:
     def release(self) -> None:
         if is_windows() and self._mutex_handle:
             try:
-                ctypes.windll.kernel32.CloseHandle(self._mutex_handle)  # type: ignore[attr-defined]
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.restype = wintypes.BOOL
+                kernel32.CloseHandle(self._mutex_handle)
             except Exception:
                 pass
             self._mutex_handle = None
@@ -177,6 +195,7 @@ class BackendServerManager:
             port=self.port,
             log_level="info",
             access_log=False,
+            log_config=None if getattr(sys, "frozen", False) else uvicorn.config.LOGGING_CONFIG,
         )
         self._server = uvicorn.Server(config)
         # Prevent uvicorn from installing signal handlers in non-main thread
@@ -188,6 +207,9 @@ class BackendServerManager:
                 self._server.run()
             except BaseException as exc:
                 self._error = exc
+                logging.getLogger("netsentinel.desktop").error(
+                    "Backend server thread crashed: %s", exc, exc_info=True
+                )
 
         self._thread = threading.Thread(target=_run, name="NetSentinelBackend", daemon=True)
         self._thread.start()
@@ -253,7 +275,9 @@ def _launch_desktop_window(url: str, logger: logging.Logger) -> None:
             min_size=(1024, 680),
             resizable=True,
         )
-        icon_path = get_resource_path("windows", "assets", "netsentinel.ico")
+        icon_path = get_resource_path("platforms", "windows", "packaging", "assets", "netsentinel.ico")
+        if not os.path.exists(icon_path):
+            icon_path = get_resource_path("windows", "assets", "netsentinel.ico")
         if os.path.exists(icon_path):
             try:
                 webview.start(icon=icon_path)
@@ -310,13 +334,18 @@ def _start_detached_backend(host: str, port: int, logger: logging.Logger) -> boo
     else:
         cmd = [sys.executable, "-m", "netsentinel.cli.main", "serve", "--host", host, "--port", str(port)]
 
+    log_fh = open(log_path, "a", encoding="utf-8")
     popen_kwargs: dict = {
         "stdin": subprocess.DEVNULL,
-        "stdout": open(log_path, "a", encoding="utf-8"),
+        "stdout": log_fh,
         "stderr": subprocess.STDOUT,
     }
     if is_windows():
-        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200) | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+        creationflags = (
+            getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+            | getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        )
         popen_kwargs["creationflags"] = creationflags
     else:
         popen_kwargs["start_new_session"] = True
@@ -326,6 +355,8 @@ def _start_detached_backend(host: str, port: int, logger: logging.Logger) -> boo
     except Exception as exc:
         logger.error("Failed to spawn detached background engine: %s", exc)
         return False
+    finally:
+        log_fh.close()
 
     probe_host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
     probe_url = f"http://{probe_host}:{port}/metrics"
@@ -341,6 +372,14 @@ def _start_detached_backend(host: str, port: int, logger: logging.Logger) -> boo
 
 
 def main(argv: Optional[list[str]] = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    # Support optional leading subcommands when invoked as a frozen desktop binary
+    # (e.g. `NetSentinel.exe serve --host ... --port ...` or `NetSentinel.exe ui`).
+    if raw_argv and raw_argv[0] == "serve":
+        raw_argv = ["--headless"] + raw_argv[1:]
+    elif raw_argv and raw_argv[0] == "ui":
+        raw_argv = raw_argv[1:]
+
     parser = argparse.ArgumentParser(description="NetSentinel Desktop Application")
     parser.add_argument("--host", default=os.getenv("NETSENTINEL_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.getenv("NETSENTINEL_PORT", "8000")))
@@ -348,7 +387,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--headless", action="store_true", help="Run backend only without GUI window")
     parser.add_argument("--connect-only", action="store_true", help="Connect to an already running engine only")
     parser.add_argument("--version", action="store_true", help="Print version and exit")
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
 
     if args.version:
         print(f"{settings.app_name} {settings.version}")

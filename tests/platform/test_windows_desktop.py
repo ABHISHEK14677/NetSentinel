@@ -28,7 +28,11 @@ from netsentinel.response.windows_firewall import WindowsFirewallManager, _sanit
 
 def test_sqlite_url_from_path():
     posix_url = app_paths.sqlite_url_from_path("/tmp/netsentinel_test.db")
-    assert posix_url == "sqlite:////tmp/netsentinel_test.db"
+    if os.name == "nt":
+        assert posix_url.startswith("sqlite:///")
+        assert posix_url.endswith("/tmp/netsentinel_test.db")
+    else:
+        assert posix_url == "sqlite:////tmp/netsentinel_test.db"
 
     # Simulated Windows path conversion via PureWindowsPath-like string
     with patch("netsentinel.config.app_paths.os.path.abspath", return_value="C:/Users/Alice/AppData/Local/NetSentinel/data/netsentinel.db"):
