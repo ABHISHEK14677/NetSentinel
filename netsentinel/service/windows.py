@@ -36,11 +36,11 @@ def _is_windows_admin() -> bool:
 
 def _resolve_executable() -> str:
     if is_frozen():
-        return f'"{sys.executable}" serve --host 127.0.0.1 --port 8000'
+        return f'"{sys.executable}" serve --host 0.0.0.0 --port 8000'
     found = shutil.which("netsentinel")
     if found:
-        return f'"{found}" serve --host 127.0.0.1 --port 8000'
-    return f'"{sys.executable}" -m netsentinel.cli.main serve --host 127.0.0.1 --port 8000'
+        return f'"{found}" serve --host 0.0.0.0 --port 8000'
+    return f'"{sys.executable}" -m netsentinel.cli.main serve --host 0.0.0.0 --port 8000'
 
 
 def _resolve_ui_command() -> str:

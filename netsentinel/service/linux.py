@@ -168,7 +168,7 @@ class LinuxSystemdServiceManager(ServiceManager):
             "[Service]\n"
             "Type=simple\n"
             "Environment=NETSENTINEL_USE_XDG=1\n"
-            f"ExecStart={exe} serve --host 127.0.0.1 --port 8000\n"
+            f"ExecStart={exe} serve --host 0.0.0.0 --port 8000\n"
             "Restart=on-failure\n"
             "RestartSec=5\n"
             "TimeoutStopSec=15\n\n"

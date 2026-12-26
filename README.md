@@ -199,10 +199,10 @@ Key variables:
 ## 9. Dashboard and API Startup
 
 ```bash
-netsentinel serve --host 127.0.0.1 --port 8000
+netsentinel serve --host 0.0.0.0 --port 8000
 ```
 
-Open `http://127.0.0.1:8000` in a browser. Prometheus metrics are exposed at `/metrics` and health status at `/health`.
+Open `http://127.0.0.1:8000` locally, or use the printed **Network URL** (e.g. `http://<LOCAL_LAN_IP>:8000`) to access the dashboard from another device on the same LAN. Prometheus metrics are exposed at `/metrics` and health status at `/health`.
 
 ## 10. Protection Modes & Security Policies
 
