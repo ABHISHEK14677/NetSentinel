@@ -217,10 +217,16 @@ app = FastAPI(
 
 # ── Security Headers & CORS Middleware ─────────────────────────────────────────
 if settings.cors_origins:
+    _allow_credentials = "*" not in settings.cors_origins
+    if not _allow_credentials:
+        logger.warning(
+            "[SECURITY] Wildcard '*' detected in NETSENTINEL_CORS_ORIGINS; "
+            "disabling allow_credentials to prevent unsafe cross-origin credential exposure."
+        )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,
+        allow_credentials=_allow_credentials,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -326,9 +332,29 @@ async def serve_login(request: Request):
 
 
 if __name__ == "__main__":
+    import sys
     import uvicorn
-    uvicorn_kwargs = {"host": "0.0.0.0", "port": 8000, "reload": False}
+    from netsentinel.service.lan_access import (
+        check_port_available,
+        format_startup_banner,
+        resolve_server_config,
+    )
+
+    try:
+        cfg = resolve_server_config()
+        check_port_available(cfg["host"], cfg["port"])
+    except (ValueError, RuntimeError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    scheme = "https" if (settings.ssl_certfile and settings.ssl_keyfile) else "http"
+    print(format_startup_banner(cfg["host"], cfg["port"], scheme=scheme))
+
+    uvicorn_kwargs = {"host": cfg["host"], "port": cfg["port"], "reload": False}
     if settings.ssl_certfile and settings.ssl_keyfile:
         uvicorn_kwargs["ssl_certfile"] = settings.ssl_certfile
         uvicorn_kwargs["ssl_keyfile"] = settings.ssl_keyfile
-    uvicorn.run("netsentinel.main:app", **uvicorn_kwargs)
+    try:
+        uvicorn.run("netsentinel.main:app", **uvicorn_kwargs)
+    except KeyboardInterrupt:
+        print("\nNetSentinel Server stopped.")

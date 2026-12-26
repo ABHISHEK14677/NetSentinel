@@ -158,7 +158,7 @@ All commands support `--help` and `--json` for machine-readable output, and `--a
 - `netsentinel doctor` — Run diagnostics (OS, Python, DB, audit chain, firewall capabilities)
 - `netsentinel status` — Show protection mode, firewall state, and operational counts
 - `netsentinel health` — Check system resource health and firewall adapter status
-- `netsentinel serve --host 0.0.0.0 --port 8000` — Start FastAPI server & web dashboard
+- `netsentinel serve --host 0.0.0.0 --port 8000 [--open-browser]` — Start FastAPI server & web dashboard (env: `HOST`, `PORT`, `NETSENTINEL_OPEN_BROWSER`)
 - `netsentinel threats list` — List recent threat events
 - `netsentinel threats ingest --source-ip 203.0.113.45 --category PORT_SCAN` — Ingest a threat event
 - `netsentinel mode show` — Show current protection mode
@@ -177,6 +177,10 @@ Key variables:
 - `NETSENTINEL_STRICT_AUTH` (`false` in dev, `true` in production)
 - `NETSENTINEL_ADMIN_USER` / `NETSENTINEL_ADMIN_PASSWORD`
 - `JWT_SECRET` / `NETSENTINEL_AUDIT_SECRET`
+- `HOST` / `PORT` (server bind defaults: `0.0.0.0` and `8000`; CLI flags override env vars, which override defaults)
+- `NETSENTINEL_LAN_ACCESS_ENABLED` (`true` by default; set `false` to restrict access to `127.0.0.1`)
+- `NETSENTINEL_CORS_ORIGINS` (optional comma-separated allowed origins; `allow_credentials` is disabled automatically if `*` is present)
+- `NETSENTINEL_OPEN_BROWSER` (`false` by default; set `true` or pass `--open-browser` to auto-open dashboard)
 - `NETSENTINEL_DATABASE_URL` (optional PostgreSQL URL; defaults to SQLite WAL)
 - `NETSENTINEL_FIREWALL_BACKEND` (`auto` | `linux` | `windows` | `macos` | `simulator`)
 - `NETSENTINEL_FIREWALL_FAIL_CLOSED` (`false` | `true`)
@@ -245,4 +249,4 @@ pytest -v
 
 ## 18. Release Downloads & Checksums
 
-Release builds and SHA-256 checksums are produced by `.github/workflows/build-release.yml` on tagged releases (`v*`). Local Linux `.deb` builds output `dist/netsentinel_<version>_amd64.deb` and `dist/netsentinel_<version>_amd64.deb.sha256`.
+Release builds and SHA-256 checksums are produced by `.github/workflows/build-release.yml` on tagged releases (`v*`). Local Linux `.deb` builds output `dist/NetSentinel-Linux-amd64.deb` and `dist/NetSentinel-Linux-amd64.deb.sha256`.

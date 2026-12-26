@@ -57,25 +57,13 @@ def configure_desktop_logging() -> logging.Logger:
 
 
 def detect_lan_ip() -> Optional[str]:
-    """Detect the primary active LAN IPv4 address for the current network."""
+    """Detect the primary active LAN IPv4 address using the shared LAN access helper."""
     try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.connect(("8.8.8.8", 80))
-            ip = sock.getsockname()[0]
-            if ip and not ip.startswith("127."):
-                return ip
-    except OSError:
-        pass
-    try:
-        import psutil
-        for addrs in psutil.net_if_addrs().values():
-            for addr in addrs:
-                ip = getattr(addr, "address", "")
-                if "." in ip and not ip.startswith(("127.", "169.254.")):
-                    return ip
+        from netsentinel.service.lan_access import get_primary_lan_ip
+
+        return get_primary_lan_ip()
     except Exception:
-        pass
-    return None
+        return None
 
 
 def find_available_port(preferred_port: int = 8000, host: str = "0.0.0.0") -> int:
@@ -381,8 +369,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         raw_argv = raw_argv[1:]
 
     parser = argparse.ArgumentParser(description="NetSentinel Desktop Application")
-    parser.add_argument("--host", default=os.getenv("NETSENTINEL_HOST", "0.0.0.0"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("NETSENTINEL_PORT", "8000")))
+    parser.add_argument("--host", default=None, help="Bind host (env: HOST / NETSENTINEL_HOST; default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=None, help="Preferred TCP port (env: PORT / NETSENTINEL_PORT; default: 8000)")
     parser.add_argument("--portable", action="store_true", help="Store data beside executable")
     parser.add_argument("--headless", action="store_true", help="Run backend only without GUI window")
     parser.add_argument("--connect-only", action="store_true", help="Connect to an already running engine only")
@@ -392,6 +380,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.version:
         print(f"{settings.app_name} {settings.version}")
         return 0
+
+    from netsentinel.service.lan_access import resolve_server_config
+
+    try:
+        server_cfg = resolve_server_config(cli_host=args.host, cli_port=args.port)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    args.host = server_cfg["host"]
+    args.port = server_cfg["port"]
 
     if args.portable:
         os.environ["NETSENTINEL_PORTABLE"] = "1"

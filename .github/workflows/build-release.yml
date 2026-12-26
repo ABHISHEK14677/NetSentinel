@@ -231,6 +231,42 @@ jobs:
       - name: Verify unified SHA256SUMS
         run: (cd release-artifacts && sha256sum -c SHA256SUMS)
 
+      - name: Verify all required distribution targets are present and nonempty
+        run: |
+          python3 - <<'PY'
+          import os, sys
+
+          artifact_dir = "release-artifacts"
+          required = [
+              "NetSentinel-Windows-Setup.exe",
+              "NetSentinel.exe",
+              "netsentinel-windows-amd64.exe",
+              "NetSentinel-Linux-amd64.deb",
+              "netsentinel-linux-amd64",
+              "netsentinel-macos-arm64",
+              "netsentinel-macos-x86_64",
+          ]
+          missing = [
+              name for name in required
+              if not os.path.isfile(os.path.join(artifact_dir, name))
+              or os.path.getsize(os.path.join(artifact_dir, name)) == 0
+          ]
+          macos_gui_ok = any(
+              os.path.isfile(os.path.join(artifact_dir, name))
+              and os.path.getsize(os.path.join(artifact_dir, name)) > 0
+              for name in ("NetSentinel-macOS.dmg", "NetSentinel-macOS.zip")
+          )
+          if not macos_gui_ok:
+              missing.append("NetSentinel-macOS.dmg (or .zip)")
+
+          if missing:
+              print("ERROR: Incomplete release — missing or empty required artifacts:", file=sys.stderr)
+              for m in missing:
+                  print(f"  - {m}", file=sys.stderr)
+              sys.exit(1)
+          print("All required distribution targets verified.")
+          PY
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:

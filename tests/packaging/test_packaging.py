@@ -52,9 +52,28 @@ def test_github_workflows_are_valid_yaml() -> None:
         assert isinstance(data, dict) and "jobs" in data
 
 
+@pytest.mark.unit
+def test_release_workflow_enforces_required_artifacts() -> None:
+    path = os.path.join(ROOT, ".github", "workflows", "build-release.yml")
+    with open(path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    for expected_asset in (
+        "NetSentinel-Windows-Setup.exe",
+        "NetSentinel.exe",
+        "netsentinel-windows-amd64.exe",
+        "NetSentinel-Linux-amd64.deb",
+        "netsentinel-linux-amd64",
+        "NetSentinel-macOS.dmg",
+        "netsentinel-macos-arm64",
+        "netsentinel-macos-x86_64",
+        "SHA256SUMS",
+    ):
+        assert expected_asset in content, f"Missing {expected_asset} in build-release.yml"
+
+
 @pytest.mark.platform_linux
 def test_debian_package_metadata_and_contents() -> None:
-    deb_path = os.path.join(ROOT, "dist", "netsentinel_14.0.0_amd64.deb")
+    deb_path = os.path.join(ROOT, "dist", "NetSentinel-Linux-amd64.deb")
     if not shutil.which("dpkg-deb") or not os.path.exists(deb_path):
         pytest.skip("dpkg-deb or built .deb package not present")
 

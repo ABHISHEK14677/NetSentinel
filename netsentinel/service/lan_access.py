@@ -125,6 +125,127 @@ def list_lan_interfaces() -> List[Dict[str, Any]]:
     return interfaces
 
 
+def get_primary_lan_ip() -> Optional[str]:
+    """Return the top-ranked usable LAN IPv4 address, or None if unavailable."""
+    interfaces = list_lan_interfaces()
+    return interfaces[0]["ip"] if interfaces else None
+
+
+def resolve_server_config(
+    cli_host: Optional[str] = None,
+    cli_port: Optional[int] = None,
+    default_host: str = "0.0.0.0",
+    default_port: int = 8000,
+) -> Dict[str, Any]:
+    """
+    Resolve server bind host and port with strict precedence:
+      1. Explicit CLI argument
+      2. Environment variable (HOST/PORT, then NETSENTINEL_HOST/NETSENTINEL_PORT)
+      3. Default value (0.0.0.0:8000)
+
+    Validates TCP port range (1-65535) and raises ValueError with actionable text.
+    """
+    if cli_host is not None and str(cli_host).strip() != "":
+        host = str(cli_host).strip()
+        host_source = "cli"
+    elif os.getenv("HOST", "").strip():
+        host = os.getenv("HOST", "").strip()
+        host_source = "HOST"
+    elif os.getenv("NETSENTINEL_HOST", "").strip():
+        host = os.getenv("NETSENTINEL_HOST", "").strip()
+        host_source = "NETSENTINEL_HOST"
+    else:
+        host = default_host
+        host_source = "default"
+
+    raw_port: Any
+    if cli_port is not None:
+        raw_port = cli_port
+        port_source = "cli"
+    elif os.getenv("PORT", "").strip():
+        raw_port = os.getenv("PORT", "").strip()
+        port_source = "PORT"
+    elif os.getenv("NETSENTINEL_PORT", "").strip():
+        raw_port = os.getenv("NETSENTINEL_PORT", "").strip()
+        port_source = "NETSENTINEL_PORT"
+    else:
+        raw_port = default_port
+        port_source = "default"
+
+    try:
+        port = int(raw_port)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"Invalid port '{raw_port}' from {port_source}. Port must be an integer between 1 and 65535."
+        ) from exc
+
+    if not (1 <= port <= 65535):
+        raise ValueError(
+            f"Invalid port '{port}' from {port_source}. Port must be between 1 and 65535."
+        )
+
+    return {
+        "host": host,
+        "port": port,
+        "host_source": host_source,
+        "port_source": port_source,
+    }
+
+
+def check_port_available(host: str, port: int) -> None:
+    """
+    Verify that `(host, port)` can be bound for TCP listening.
+    Raises RuntimeError with an actionable message if the port is already in use
+    or cannot be bound. Never silently picks a different port.
+    """
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    with socket.socket(family, socket.SOCK_STREAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind((host, port))
+        except OSError as exc:
+            raise RuntimeError(
+                f"Cannot bind to {host}:{port} ({exc.strerror or exc}). "
+                f"The port may already be in use or require elevated privileges. "
+                f"Stop the conflicting process or choose another port with --port <PORT> or PORT=<PORT>."
+            ) from exc
+
+
+def format_startup_banner(
+    host: str,
+    port: int,
+    scheme: str = "http",
+    lan_ip: Optional[str] = None,
+) -> str:
+    """Format the human-readable NetSentinel Server startup banner."""
+    if lan_ip is None and host in ("0.0.0.0", "::", ""):
+        lan_ip = get_primary_lan_ip()
+
+    lines = [
+        "NetSentinel Server",
+        "Status: Starting...",
+        f"Listening host: {host}",
+        f"Listening port: {port}",
+        "",
+        f"Local URL:   {scheme}://127.0.0.1:{port}",
+    ]
+
+    if host in ("0.0.0.0", "::", ""):
+        if lan_ip:
+            lines.append(f"Network URL: {scheme}://{lan_ip}:{port}")
+        else:
+            lines.append(
+                "Warning:     No usable non-loopback LAN IPv4 interface detected. "
+                "Local access remains available at the Local URL above."
+            )
+    else:
+        lines.append(f"Bound URL:   {scheme}://{host}:{port}")
+
+    lines.append("")
+    lines.append("Press Ctrl+C to stop the server.")
+    return "\n".join(lines)
+
+
 def get_lan_access_config(config_dir: Optional[str] = None) -> Dict[str, Any]:
     """Return persisted LAN access enabled flag and optional preferred interface IP."""
     env_flag = os.getenv("NETSENTINEL_LAN_ACCESS_ENABLED")

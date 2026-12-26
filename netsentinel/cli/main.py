@@ -173,33 +173,66 @@ def status(ctx: click.Context, as_json: bool) -> None:
 
 
 @cli.command()
-@click.option("--host", default="0.0.0.0", show_default=True, help="Bind host address.")
-@click.option("--port", default=8000, show_default=True, type=int, help="Bind TCP port.")
+@click.option("--host", default=None, help="Bind host address (env: HOST / NETSENTINEL_HOST; default: 0.0.0.0).")
+@click.option("--port", default=None, type=int, help="Bind TCP port 1-65535 (env: PORT / NETSENTINEL_PORT; default: 8000).")
+@click.option("--open-browser", is_flag=True, default=False, help="Open the local dashboard in the default browser.")
 @click.option("--reload", is_flag=True, help="Enable auto-reload for development.")
-def serve(host: str, port: int, reload: bool) -> None:
+def serve(host: Optional[str], port: Optional[int], open_browser: bool, reload: bool) -> None:
     """Start the NetSentinel FastAPI server and web dashboard."""
+    import threading
+    import webbrowser
     import uvicorn
-    from netsentinel.desktop.app import detect_lan_ip
+    from netsentinel.service.lan_access import (
+        check_port_available,
+        format_startup_banner,
+        resolve_server_config,
+    )
 
-    lan_ip = detect_lan_ip()
-    if host in ("0.0.0.0", "::") and lan_ip:
-        console.print(f"[cyan]NetSentinel LAN URL:[/cyan] http://{lan_ip}:{port}")
+    try:
+        cfg = resolve_server_config(cli_host=host, cli_port=port)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
 
-    uvicorn_kwargs: Dict[str, Any] = {"host": host, "port": port, "reload": reload}
+    bind_host = cfg["host"]
+    bind_port = cfg["port"]
+
+    try:
+        check_port_available(bind_host, bind_port)
+    except RuntimeError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    scheme = "https" if (settings.ssl_certfile and settings.ssl_keyfile) else "http"
+    click.echo(format_startup_banner(bind_host, bind_port, scheme=scheme))
+
+    should_open = open_browser or os.getenv("NETSENTINEL_OPEN_BROWSER", "").strip().lower() in ("1", "true", "yes", "on")
+    if should_open:
+        local_url = f"{scheme}://127.0.0.1:{bind_port}"
+        threading.Timer(1.5, lambda: webbrowser.open(local_url)).start()
+
+    uvicorn_kwargs: Dict[str, Any] = {"host": bind_host, "port": bind_port, "reload": reload}
     if settings.ssl_certfile and settings.ssl_keyfile:
         uvicorn_kwargs["ssl_certfile"] = settings.ssl_certfile
         uvicorn_kwargs["ssl_keyfile"] = settings.ssl_keyfile
-    uvicorn.run("netsentinel.main:app", **uvicorn_kwargs)
+    try:
+        uvicorn.run("netsentinel.main:app", **uvicorn_kwargs)
+    except KeyboardInterrupt:
+        click.echo("\nNetSentinel Server stopped.")
 
 
 @cli.command()
-@click.option("--host", default="0.0.0.0", show_default=True, help="Bind host address (0.0.0.0 for LAN access).")
-@click.option("--port", default=8000, show_default=True, type=int, help="Preferred TCP port.")
-def ui(host: str, port: int) -> None:
+@click.option("--host", default=None, help="Bind host address (env: HOST / NETSENTINEL_HOST; default: 0.0.0.0).")
+@click.option("--port", default=None, type=int, help="Preferred TCP port (env: PORT / NETSENTINEL_PORT; default: 8000).")
+def ui(host: Optional[str], port: Optional[int]) -> None:
     """Launch NetSentinel as a local desktop software window with its HTML dashboard."""
     from netsentinel.desktop.app import main as desktop_main
+    from netsentinel.service.lan_access import resolve_server_config
 
-    sys.argv = ["netsentinel-ui", "--host", host, "--port", str(port)]
+    try:
+        cfg = resolve_server_config(cli_host=host, cli_port=port)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    sys.argv = ["netsentinel-ui", "--host", cfg["host"], "--port", str(cfg["port"])]
     desktop_main()
 
 
