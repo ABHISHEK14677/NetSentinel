@@ -52,7 +52,7 @@ Download prebuilt software directly from **[GitHub Releases](https://github.com/
 | **Windows** | x64 (`amd64`) | `netsentinel-windows-amd64.exe` |
 | **Linux** | `amd64` | `netsentinel-linux-amd64` |
 | **macOS** | Apple Silicon (`arm64`) | `netsentinel-macos-arm64` |
-| **macOS** | Intel (`x86_64`) | `netsentinel-macos-x86_64` |
+| **macOS** | `x86_64` | `netsentinel-macos-x86_64` |
 
 ### Integrity Verification
 
